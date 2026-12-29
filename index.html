@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>時間排程</title>
+<meta name="claude:search" content="中文排程工具與行事曆（planner, calendar, scheduler）。可切換日、週、月、清單、甘特圖與統計，拖曳調整行程，偵測衝突、尋找空檔、把有截止日的任務自動拆成工作塊，也能依單元與時數建立學習計畫並安排間隔複習，也能按每週次數自動輪流排各科複習，或輸入段考範圍自動排到考前，另有番茄鐘計時、全螢幕專注鎖定與專注紀錄，並支援重複行程、提醒、範本與 ICS 匯入匯出。深藍色側欄（手機為底部選單）搭配白色時間格線，洋紅色標示現在時間與衝突。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Red+Hat+Display:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1330);--ink:light-dark(#10192e,#e9edf8);--mut:light-dark(#56617a,#a3aecb);--line:light-dark(#dfe3ec,#26325a);--off:light-dark(#f4f5f8,#070f26);--band:light-dark(#0b1f4b,#050b1e);--hot:light-dark(#c90d52,#ff5a95);--act:light-dark(#0b1f4b,#c8d5ff);--actk:light-dark(#fff,#0a1330);--c0:#1f4fd8;--c1:#0b736e;--c2:#7a3ea8;--c3:#ad4e08;--c4:#4b5a75;--c5:#7d6200}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:32px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;white-space:nowrap}
+@media(pointer:coarse){button{min-height:36px}}
+button:hover{border-color:var(--mut)}
+button.p{background:var(--act);color:var(--actk);border-color:var(--act);font-weight:500}
+button.x{color:var(--hot)}
+input,select,textarea{min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;flex:none;accent-color:var(--act)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+[hidden]{display:none!important}
+h2,h3,p{margin:0}h2{font-size:21px;line-height:1.3}h3{font-size:16px}
+.mut{color:var(--mut);font-size:14px}.hot{color:var(--hot)}
+.num{font-family:"Red Hat Display","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#fff;padding:9px 16px;flex:none}
+header .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header h1{font-size:23px;line-height:1.2;margin:0 auto 0 0;font-weight:700}
+header button{background:transparent;color:#fff;border-color:#ffffff4d}
+header button:hover{border-color:#fff}
+header button.p{background:#fff;color:#0b1f4b;border-color:#fff}
+.sq{width:32px;padding:0;font-size:18px}
+#ttl{border:0;padding:0 4px 0 0;font:inherit;font-family:"Red Hat Display","Noto Sans TC",sans-serif;color:#fff;text-align:left}#ttl:not(:disabled)::after{content:"";display:inline-block;margin-left:8px;vertical-align:3px;border:5px solid transparent;border-top-color:currentColor;border-bottom:0}#ttl:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}#ttl:disabled{cursor:default}
+dialog:has(#fy){width:min(780px,calc(100vw - 20px))}
+.au{background:var(--off);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:12px}.au .ck button{min-height:32px}
+.yr{display:grid;grid-template-columns:128px 128px minmax(0,1fr) 104px 34px;gap:6px;margin-bottom:6px}.yr button{padding:0}.yr.bad input[type=time]{border-color:var(--hot);border-width:2px}
+@media(max-width:640px){.yr{grid-template-columns:repeat(2,minmax(0,1fr)) 34px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}.yr [name=yt]{order:3}.yr select{order:4;grid-column:2/-1}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}.cal span{font-size:13px;color:var(--mut)}
+.cal button{min-height:40px;padding:0;border-color:transparent;font-size:16px;position:relative}.cal .o{color:var(--mut);opacity:.65}.cal .t{color:var(--hot);font-weight:700}.cal .c{background:var(--act);color:var(--actk);font-weight:700}
+.cal .h::after{content:"";position:absolute;left:calc(50% - 2.5px);bottom:4px;width:5px;height:5px;border-radius:50%;background:currentColor}
+header.min{padding-block:5px}header.min #today,header.min~#main nav{display:none}header.min h1{font-size:17px}header.min .r{flex-wrap:nowrap}header.min button{min-height:30px}
+#note{background:var(--off);border-bottom:1px solid var(--line);padding:8px max(16px,2vw);font-size:14px;flex:none}
+@media(max-width:640px){header h1{font-size:16px;white-space:nowrap}header .r{gap:5px;flex-wrap:nowrap}header{padding-inline:12px}header .r button{padding:0 9px}header .sq{width:36px;padding:0!important}}
+</style>
+<header>
+  <div class="r">
+    <h1><button id="ttl" class="num" aria-haspopup="dialog" title="點一下選日期">時間排程</button></h1>
+    <button class="sq" id="prev" aria-label="往前">‹</button><button id="today">今天</button><button class="sq" id="next" aria-label="往後">›</button>
+    <button id="fold" aria-expanded="true" aria-controls="nav">收起</button>
+  </div>
+</header>
+<div id="note" role="status">載入中…</div>
+<style>
+#pbar{display:flex;align-items:center;gap:10px;padding:5px 16px;background:#c90d52;color:#fff;flex:none}#pbar.bk{background:#0b736e}#pbar b{font-size:20px}#pbar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#pbar button{background:none;color:#fff;border-color:#ffffff80;min-height:30px}
+.pk{--c:var(--hot);text-align:center}.pk.bk{--c:light-dark(#0b736e,#4cc9c1)}
+.pk .ring{position:relative;width:min(250px,64vw);margin:4px auto}.pk svg{display:block;width:100%;transform:rotate(-90deg)}.pk circle{fill:none;stroke-width:9;stroke:var(--line)}.pk circle+circle{stroke:var(--c);stroke-linecap:round}
+.pk .mid{position:absolute;inset:0;display:grid;place-content:center}.pk .mid b{font-size:56px;line-height:1.05}.pk .mid span{color:var(--c);font-weight:700}
+.pk .ck{justify-content:center}.pk .ck .p{min-width:104px;min-height:42px;font-size:16px}.pk .dots{display:flex;gap:7px;justify-content:center;margin-top:8px}.pk .dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--hot)}.pk .dots i.on{background:var(--hot)}
+</style>
+<style>
+#lock{position:fixed;inset:0;z-index:100;background:#0b1f4b;color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;-webkit-user-select:none;user-select:none}
+#lock b{font-size:clamp(84px,25vmin,240px);line-height:1;font-weight:700}#lk-n{font-size:clamp(20px,4vmin,34px);font-weight:700;overflow-wrap:anywhere;max-width:20em}
+#lk-l{width:min(420px,78vw);height:8px;border-radius:4px;background:#ffffff2e;overflow:hidden}#lk-l i{display:block;height:100%;background:#ff5a95}
+#lock p{color:#c3cdea;font-size:15px;min-height:1.5em}
+#lk-u{position:relative;overflow:hidden;min-height:52px;padding:0 30px;margin-top:22px;border:1px solid #ffffff80;border-radius:26px;background:none;color:#fff;font-size:16px;touch-action:none;-webkit-touch-callout:none}#lk-u i{position:absolute;inset:0;background:#c90d52;transform:scaleX(0);transform-origin:left}#lk-u.on i{transform:none;transition:transform 2s linear}#lk-u span{position:relative}
+body.lk>#toasts{z-index:101}
+</style>
+<div id="lock" role="region" aria-label="專注鎖定" hidden><div id="lk-n"></div><b class="num" id="lk-t" role="timer"></b><div id="lk-l"><i></i></div><p id="lk-a"></p><button id="lk-u" type="button"><i></i><span>長按 2 秒解鎖</span></button></div>
+<div id="pbar" hidden><b class="num" id="pb-t"></b><span id="pb-n"></span><button id="pb-g">暫停</button><button id="pb-o">打開</button></div>
+
+<style>
+#main{flex:1;display:flex;min-height:0}
+#main{position:relative}#view{flex:1;overflow:auto;overscroll-behavior:contain;position:relative}
+#nav{background:var(--band);color:#fff;width:148px;flex:none;overflow-y:auto;padding:6px 8px 12px;display:flex;flex-direction:column;gap:2px}
+#nav button{background:none;color:#fff;border-color:transparent;text-align:left;flex:none}
+#nav button:hover:not(:disabled){border-color:#ffffff80}
+#nav button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
+#nav #add{background:#fff;color:#0b1f4b;text-align:center;margin-bottom:8px}
+#nav hr{width:100%;border:0;border-top:1px solid #ffffff33;margin:8px 0;flex:none}#nav :disabled{opacity:.45;cursor:default}
+#nav #bmore{display:none}
+@media(max-width:640px){#main{flex-direction:column}
+#nav{order:3;width:auto;display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:4px 0;padding:5px 6px max(5px,env(safe-area-inset-bottom,0px));position:relative;z-index:22;overflow:visible}
+#nav button{grid-column:span 6;order:2;text-align:center;min-height:42px;padding:0 2px}#nav #bmore{display:block}
+#nav .s,#nav hr{display:none}#nav.open .s{display:block;order:1;grid-column:span 10}
+#nav #add{position:absolute;right:14px;bottom:calc(100% + 14px);margin:0;padding:0 18px;min-height:44px;border-radius:22px;box-shadow:0 4px 16px #0006;background:#c90d52;color:#fff;font-weight:700}#nav.open #undo{grid-column:1/-1}#nav.open #add,#nav:has(~#side:not(.off)) #add{display:none}
+body>#toasts{bottom:128px}}
+#side{width:310px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:16px;background:var(--off)}
+#side section+section{margin-top:26px}
+#side .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#side.off{display:none}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:8px;font-size:15px}
+.card .r{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.card button{min-height:30px;padding:0 9px;font-size:13px}@media(pointer:coarse){.card button{min-height:34px}}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}.bar b{display:block;height:100%;background:var(--act)}
+@media(max-width:900px){#side{position:absolute;right:0;bottom:0;top:0;z-index:20;width:min(340px,100%);box-shadow:-8px 0 30px #0004}#main{position:relative}}
+/* 時間格 */
+.tg{display:grid;grid-template-columns:52px repeat(var(--n),minmax(0,1fr));min-width:calc(52px + var(--n)*var(--mw,0px))}
+@media(max-width:640px){.tg{--mw:92px}.tg.one{--mw:0px}}
+.dh{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 4px;text-align:center;font-size:14px;color:var(--mut)}
+.dh>button{border:0;background:none;padding:0 8px;min-height:36px;color:inherit}
+.dh b{font-size:21px;color:var(--ink);margin-left:5px}.dh.now b{color:var(--hot)}
+.gut{position:sticky;left:0;z-index:5;background:var(--bg)}.dh.gut{z-index:8;border-left:0}
+.gut span{position:absolute;right:7px;transform:translateY(-50%);font-size:13px;color:var(--mut)}
+.col{position:relative;border-left:1px solid var(--line);height:calc(var(--h)*24);background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--h)),linear-gradient(var(--off) var(--a),transparent var(--a) var(--b),var(--off) var(--b));-webkit-user-select:none;user-select:none}
+.tg{--h:52px}
+.ev{position:absolute;border:0;border-radius:5px;color:#fff;text-align:left;padding:2px 6px;overflow:hidden;font-size:13px;line-height:1.35;white-space:normal;min-height:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;z-index:2;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.ev b{font-weight:700;display:block;overflow-wrap:anywhere}
+.ev .rs{position:absolute;left:0;right:0;bottom:0;height:9px;cursor:ns-resize}
+.ev.done{opacity:.5}.ev.done b,.done>b{text-decoration:line-through}
+.ev.cf{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--hot)}
+.ev.drag{opacity:.35}
+.ghost{outline:2px solid var(--ink);z-index:9;pointer-events:none}
+.bf{position:absolute;background:repeating-linear-gradient(135deg,var(--mut) 0 1px,transparent 1px 5px);opacity:.55;pointer-events:none;z-index:1}
+.nowl{position:absolute;left:0;right:0;border-top:2px solid var(--hot);z-index:4;pointer-events:none}.nowl::before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--hot)}
+.ad .ev,.mc .ev{position:static;display:block;width:100%;margin-top:2px;white-space:nowrap;text-overflow:ellipsis;min-height:22px}
+/* 月 */
+.mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:100%;grid-template-rows:auto;grid-auto-rows:minmax(104px,1fr)}
+.mg>.w{text-align:center;color:var(--mut);font-size:14px;padding:6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:3}
+.mc{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:3px}
+.mc.o{background:var(--off)}.mc.over{box-shadow:inset 0 0 0 3px var(--hot)}
+.mc>button.d{border:0;background:none;min-height:28px;min-width:32px;padding:0 6px;font-weight:600}.mc.now>button.d{background:var(--hot);color:var(--bg)}
+.mc .more{border:0;background:none;min-height:24px;padding:0 6px;font-size:13px;color:var(--mut)}
+@media(max-width:600px){.mc{padding:2px 1px}.mc .ev{padding:2px 3px;text-overflow:clip}}
+/* 清單、甘特、統計 */
+.pad{padding:20px max(16px,2.4vw) 60px;max-width:1100px}
+.li{display:grid;grid-template-columns:24px 104px minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.li button{font-size:16px;border:0;background:none;text-align:left;white-space:normal;padding:0;width:100%}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+.day{margin:24px 0 4px}
+.gt{min-width:760px;padding-bottom:40px}
+.gr{display:grid;grid-template-columns:150px minmax(0,1fr);border-bottom:1px solid var(--line);min-height:52px}
+.gr>.nm{position:sticky;left:0;z-index:4;background:var(--bg);padding:8px 10px;font-size:14px;border:0;border-right:1px solid var(--line);border-radius:0;text-align:left;white-space:normal;height:100%}
+.tr{position:relative;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100%/28))}
+.tr>span{position:absolute;font-size:13px;text-align:center;color:var(--mut);top:13px}
+.gb{position:absolute;top:9px;height:34px;border-radius:5px;touch-action:pan-y;cursor:grab;opacity:.35}
+.gb.solid{opacity:1}.gk{position:absolute;top:15px;height:22px;border-radius:3px;pointer-events:none;z-index:2}.gk.done{opacity:.5}
+.ge{position:absolute;top:5px;width:14px;height:42px;margin-left:-14px;border-radius:4px;background:var(--hot);cursor:ew-resize;z-index:3;touch-action:none}
+.pl{border-top:3px solid var(--act);padding:16px 0 8px;margin-top:28px}
+.pl .t{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.un{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 128px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.un .bar{margin:0}.un em{font-style:normal;text-align:right;font-size:14px}
+.ur{display:grid;grid-template-columns:minmax(0,1fr) 78px 34px 34px;gap:6px;margin-bottom:6px}.ur button{padding:0}
+@media(max-width:600px){.un{grid-template-columns:minmax(0,1fr) 112px}.un .bar{grid-column:1/-1;grid-row:2}}
+.big{font-size:clamp(38px,7vw,64px);line-height:1;font-weight:700}
+.kp{display:flex;gap:18px 48px;flex-wrap:wrap;margin:18px 0 34px}
+.hb{display:grid;grid-template-columns:92px minmax(0,1fr) 76px;gap:10px;align-items:center;padding:6px 0}.hb i{display:block;height:26px;border-radius:4px;min-width:2px}.hb em{font-style:normal;text-align:right}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:36px}
+.empty{max-width:520px;padding:14px 0}.empty .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#hello{position:absolute;z-index:12;left:50%;top:84px;transform:translateX(-50%);width:min(440px,calc(100% - 32px));background:var(--bg);border:1px solid var(--mut);border-radius:10px;padding:20px;box-shadow:0 12px 40px #0003}
+.cls{border:0;background:none;width:32px;padding:0;font-size:20px;flex:none}#hello .cls{position:absolute;right:8px;top:8px}
+#hello .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+</style>
+<div id="main"><nav aria-label="選單" id="nav"><button class="p" id="add">新增行程</button>
+<button data-v="day">日</button><button data-v="week">週</button><button data-v="month">月</button><button data-v="plans">學習計畫</button><button class="s" data-v="list">清單</button><button class="s" data-v="gantt">甘特圖</button><button class="s" data-v="stats">統計</button><hr>
+<button class="s" id="bpomo">番茄鐘</button><button class="s" id="bexam">段考範圍</button><button class="s" id="bday">排整天讀書</button><button class="s" id="bside">任務與衝突</button><button class="s" id="bfind">找空檔</button><button class="s" id="btpl">範本</button><button class="s" id="bio">匯入／匯出</button><button class="s" id="bhello">快速開始</button><button class="s" id="bset">設定</button><button class="s" id="undo" disabled>復原</button><button id="bmore" aria-expanded="false" aria-controls="nav">更多</button></nav><main id="view" tabindex="-1"></main>
+<aside id="side" aria-label="任務與衝突"><section id="scf"></section><section id="stk"></section></aside></div>
+
+<style>
+dialog{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0}
+dialog::backdrop{background:#050b1e99}
+dialog form,dialog .in{padding:20px;display:grid;gap:14px}
+.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}.f>input,.f>select,.f>textarea{font-size:16px;color:var(--ink)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.ck{display:flex;gap:6px 14px;flex-wrap:wrap}.ck label{display:flex;gap:6px;align-items:center;min-height:36px}
+fieldset{border:0;padding:0;margin:0}legend{font-size:14px;color:var(--mut);padding:0}
+.act{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg);padding:10px 0;margin-bottom:-10px}.act i{flex:1}
+.warn{border:1px solid var(--hot);border-radius:8px;padding:10px 12px;font-size:15px}
+.opt{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+#toasts{position:fixed;left:16px;bottom:16px;z-index:50;display:grid;gap:8px;max-width:min(400px,calc(100vw - 32px));border:0;padding:0;background:none;margin:0;inset:auto auto 16px 16px;overflow:visible}
+.toast{background:var(--band);color:#fff;border:1px solid #ffffff40;border-radius:8px;padding:8px 12px;font-size:15px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.toast button{background:none;color:#fff;border-color:#ffffff66;min-height:30px}
+.toast.rem{background:#c90d52}
+</style>
+<dialog id="dlg" aria-label="設定視窗"></dialog>
+<dialog id="ask" aria-label="選擇套用範圍"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script>
+{
+/* ---------- 日期工具：所有時間都存成當地時間字串 ---------- */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const H=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0'),MIN=6e4,DAY=864e5,WD='日一二三四五六';
+const key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),hm=d=>p2(d.getHours())+':'+p2(d.getMinutes()),ls=d=>key(d)+'T'+hm(d);
+const D=s=>new Date(s.length>10?s:s+'T00:00'),d0=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,d.getHours(),d.getMinutes()),addM=(d,n)=>new Date(+d+n*MIN);
+const dd=(a,b)=>Math.round((d0(b)-d0(a))/DAY),mon=d=>addD(d0(d),-((d.getDay()+6)%7));
+const md=d=>(d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）';
+const durT=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h?h+' 小時':'')+(h&&r?' ':'')+(r||!h?r+' 分':'')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const at=(day,hhmm)=>D(key(day)+'T'+hhmm);
+
+/* ---------- 狀態 ---------- */
+const items=new Map(),undoS=[];
+const DEF={k:'s',ws:'08:00',we:'22:00',days:[0,1,2,3,4,5,6],focus:'am',cap:240,buf:10,cats:['讀書','工作','會議','運動','生活','其他']};
+const S=()=>({...DEF,...items.get('settings')});
+const all=k=>[...items.values()].filter(x=>x.k===k);
+let view=innerWidth<640?'day':'week',cur=d0(new Date()),ready=false,busyDrag=false,stale=false,scrolled=false,query='',statR='week';
+
+/* ---------- 儲存 ---------- */
+let store=null;const pend=new Map();let running=0;
+const status=(t,btn)=>{const n=$('#note');n.hidden=!t;n.textContent=t||'';if(btn){const b=document.createElement('button');b.textContent=btn[0];b.style.marginLeft='10px';b.onclick=btn[1];n.append(b)}};
+const LK='planner-v1';
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify([...items.entries()]))}catch{status('這個瀏覽器不允許儲存，關閉頁面後資料會消失。請先匯出 ICS 備份。')}}
+function persist(ids){if(!store)return saveLocal();for(const id of ids){const p=pend.get(id);if(p)p.again=true;else pend.set(id,{})}pump()}
+function pump(){for(const [id,p] of pend){if(running>=4)break;if(p.run||p.fail)continue;p.run=true;p.again=false;running++;
+  const v=items.get(id),go=()=>v?store.doc(id).set(JSON.parse(JSON.stringify(v))):store.doc(id).delete();
+  go().catch(e=>e?.code==='unavailable'||e?.code==='resource_exhausted'?new Promise(r=>setTimeout(r,900+Math.random()*900)).then(go):Promise.reject(e))
+  .then(()=>{if(!p.again)pend.delete(id)},e=>{p.fail=true;status(e?.code==='quota_exceeded'?'儲存空間已滿，最近的變更沒有存到。刪除一些舊行程後再試。':'有變更還沒存到。',['重試',()=>{for(const q of pend.values())q.fail=false;status('');pump()}])})
+  .finally(()=>{p.run=false;running--;pump()})}}
+function commit(ch,label,silent){
+  if(!ready){toast('資料還在載入，請稍候再試');return false}
+  const before={};for(const id in ch){before[id]=items.get(id)||null;ch[id]?items.set(id,ch[id]):items.delete(id)}
+  if(!silent){undoS.push({before,label});if(undoS.length>60)undoS.shift()}
+  persist(Object.keys(ch));render();if(label)toast(label,silent?null:['復原',undo]);return true}
+function undo(){const u=undoS.pop();if(!u)return;commit(u.before,'',true);toast('已復原：'+u.label)}
+async function boot(){
+  const local=()=>{try{for(const [i,v] of JSON.parse(localStorage.getItem(LK)||'[]'))items.set(i,v)}catch{}
+    ready=true;status('目前存在這個瀏覽器裡，換裝置不會同步。');render()};
+  if(!window.claude?.use)return local();
+  const tm=setTimeout(()=>status('還在連線到儲存空間…連上之前無法編輯。'),10000);
+  try{
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const me=db&&user?await user.id():null;
+    if(!me){clearTimeout(tm);return local()}
+    store=db.collection('data/users/'+me);
+    store.onSnapshot(s=>{
+      const seen=new Set();for(const d of s.docs){seen.add(d.id);if(!pend.has(d.id))items.set(d.id,d.data())}
+      for(const id of [...items.keys()])if(!seen.has(id)&&!pend.has(id))items.delete(id);
+      if(!s.metadata.fromCache&&!ready){ready=true;clearTimeout(tm);status('')}
+      busyDrag?stale=true:render();
+    },()=>{clearTimeout(tm);ready=false;status('和儲存空間的連線中斷了，請重新整理頁面再繼續編輯。')});
+  }catch{clearTimeout(tm);if(!store)local()}
+}
+
+/* ---------- 重複規則與展開 ---------- */
+function hits(r,s0,d){const n=dd(s0,d),i=r.n||1;if(n<0||(r.until&&key(d)>r.until))return false;
+  if(r.f==='d')return n%i===0;
+  if(r.f==='w')return (r.days?.length?r.days:[s0.getDay()]).includes(d.getDay())&&(dd(mon(s0),mon(d))/7)%i===0;
+  const m=(d.getFullYear()-s0.getFullYear())*12+d.getMonth()-s0.getMonth();
+  return d.getDate()===s0.getDate()&&m%(r.f==='y'?12*i:i)===0}
+function expand(from,to,src){const out=[];
+  for(const it of src||all('e')){const s0=D(it.start);
+    if(!it.rep){const e=it.all?addD(s0,it.dur/1440):addM(s0,it.dur);if(s0<to&&e>from)out.push({it,s:s0,e,k:key(s0)});continue}
+    let d=addD(d0(from),-Math.ceil(it.dur/1440));if(d<d0(s0))d=d0(s0);
+    for(;d<to;d=addD(d,1)){const k=key(d);if(it.rep.until&&k>it.rep.until)break;if(!hits(it.rep,s0,d)||it.ex?.includes(k))continue;
+      const s=at(d,hm(s0)),e=it.all?addD(s,it.dur/1440):addM(s,it.dur);if(s<to&&e>from)out.push({it,s,e,k})}}
+  return out.sort((a,b)=>a.s-b.s||b.e-a.e)}
+const isDone=o=>!!o.it.done?.[o.k];
+const repT=r=>{if(!r)return'';const u={d:'天',w:'週',m:'個月',y:'年'}[r.f];return '每'+(r.n>1?' '+r.n+' ':'')+u+(r.f==='w'&&r.days?.length?'的'+r.days.map(x=>WD[x]).join('、'):'')+(r.until?'，到 '+r.until:'')};
+
+/* ---------- 衝突：重疊，或間隔小於緩衝 ---------- */
+function clash(a,b){if(a.it.all||b.it.all||isDone(a)||isDone(b))return 0;
+  if(a.s<b.e&&b.s<a.e)return 2;const gap=(a.s<b.s?b.s-a.e:a.s-b.e)/MIN;return gap<Math.max(a.it.buf||0,b.it.buf||0)?1:0}
+function conflicts(occ){const l=occ.filter(o=>!o.it.all&&!isDone(o)),out=[];
+  const mx=l.reduce((m,o)=>Math.max(m,o.it.buf||0),0);
+  for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length&&l[j].s-l[i].e<mx*MIN;j++){const c=clash(l[i],l[j]);if(c)out.push({a:l[i],b:l[j],c})}return out}
+
+/* ---------- 空檔 ---------- */
+function gaps(from,to,buf,skip,extra=[],wds,free){const st=S(),out=[];
+  const bz=[...expand(addD(from,-1),addD(to,1)).filter(o=>!o.it.all&&!isDone(o)&&!(skip&&skip(o))),...extra];
+  for(let d=d0(from);d<to;d=addD(d,1)){if(!(wds||st.days).includes(d.getDay()))continue;
+    let a=new Date(Math.max(free?d:at(d,st.ws),from));const end=new Date(Math.min(free||st.we==='24:00'?addD(d,1):at(d,st.we),to));
+    const l=bz.map(o=>{const b=Math.max(buf,o.it.buf||0);return[addM(o.s,-b),addM(o.e,b)]}).filter(x=>x[1]>a&&x[0]<end).sort((x,y)=>x[0]-y[0]);
+    for(const [s,e] of l){if(s>a)out.push({s:a,e:s});if(e>a)a=e}
+    if(a<end)out.push({s:a,e:end})}
+  return out}
+const FW={am:[6,12,'上午'],pm:[12,18,'下午'],ev:[18,24,'晚上']};
+const up15=d=>new Date(Math.ceil(d/(15*MIN))*15*MIN);
+function suggest(dur,days,win,buf,skip,count=5){
+  const now=up15(new Date()),to=addD(d0(now),days),st=S(),cand=[],occ=expand(d0(now),to).filter(o=>!o.it.all);
+  const load={};for(const o of occ)load[key(o.s)]=(load[key(o.s)]||0)+(o.e-o.s)/36e5;
+  for(const g of gaps(now,to,buf,skip))for(let s=up15(g.s);addM(s,dur)<=g.e;s=addM(s,30)){
+    const e=addM(s,dur),h=s.getHours()+s.getMinutes()/60,eh=h+dur/60;
+    if(win!=='any'&&!(h>=FW[win][0]&&eh<=FW[win][1]))continue;
+    const f=FW[st.focus],inF=h>=f[0]&&eh<=f[1],L=load[key(s)]||0,b=(s-g.s)/MIN,a=(g.e-e)/MIN,tidy=(b<15||b>=60)&&(a<15||a>=60);
+    const why=[];if(inF)why.push('在你的專注時段');why.push(L<.1?'當天還沒有行程':'當天已排 '+Math.round(L*10)/10+' 小時');if(tidy)why.push('前後不留零碎時間');
+    cand.push({s,e,why,sc:-dd(now,s)*5-L*4+(inF?22:0)+(tidy?10:0)-b/60})}
+  cand.sort((x,y)=>y.sc-x.sc||x.s-y.s);const out=[],per={};
+  for(const c of cand){const k=key(c.s);if((per[k]||0)>=2||out.some(o=>key(o.s)===k&&Math.abs(c.s-o.s)<(dur+120)*MIN))continue;out.push(c);per[k]=(per[k]||0)+1;if(out.length>=count)break}
+  return out}
+
+/* ---------- 任務拆分 ---------- */
+const blocksOf=id=>all('e').filter(e=>e.task===id||e.plan===id);
+function planTask(t,mode){const now=up15(new Date()),st=S(),due=D(t.due),from=t.from&&D(t.from)>now?D(t.from):now;
+  const keep=blocksOf(t.id).filter(b=>b.done?.[key(D(b.start))]);let left=t.mins-keep.reduce((n,b)=>n+b.dur,0);
+  const parts=[];while(left>0){parts.push(Math.min(t.chunk,left));left-=t.chunk}
+  const mine=o=>o.it.task===t.id,placed=[],days=[],used={};
+  for(let d=d0(from);d<due;d=addD(d,1))if(st.days.includes(d.getDay()))days.push(d);
+  for(const o of expand(d0(from),due))if(o.it.task&&!mine(o))used[o.k]=(used[o.k]||0)+o.it.dur;
+  for(const b of keep){const k=key(D(b.start));used[k]=(used[k]||0)+b.dur}
+  let miss=0;const f=FW[st.focus];
+  parts.forEach((m,i)=>{const c=mode==='even'?Math.floor(i*days.length/parts.length):0,order=[...days.slice(c),...days.slice(0,c).reverse()];
+    for(const d of order){const k=key(d);if((used[k]||0)+m>st.cap)continue;
+      const lo=new Date(Math.max(d,from)),hi=new Date(Math.min(addD(d,1),due));if(lo>=hi)continue;
+      let best=null;for(const g of gaps(lo,hi,t.buf,mine,placed))for(let s=up15(g.s);addM(s,m)<=g.e;s=addM(s,15)){
+        const h=s.getHours(),inF=h>=f[0]&&h+m/60<=f[1];if(!best||(inF&&!best.inF))best={s,inF};if(inF)break}
+      if(best){placed.push({s:best.s,e:addM(best.s,m),it:{buf:t.buf},m});used[k]=(used[k]||0)+m;return}}
+    miss+=m});
+  placed.sort((a,b)=>a.s-b.s);return{placed,miss}}
+function taskChanges(t,mode){const pl=planTask(t,mode),ch={[t.id]:t};
+  for(const b of blocksOf(t.id))if(!b.done?.[key(D(b.start))])ch[b.id]=null;
+  for(const p of pl.placed){const id='e'+uid();ch[id]={k:'e',id,title:t.title,start:ls(p.s),dur:p.m,cat:t.cat,buf:t.buf,rem:[10],task:t.id,note:'',ex:[],done:{}}}
+  return[ch,pl]}
+/* ---------- 學習計畫：單元依序排入，讀完後第 1、3、7 天複習 ---------- */
+const RV=[1,3,7],RM=20,bk=b=>b.start.slice(0,10),bdone=b=>!!b.done?.[bk(b)];
+const unitMin=(p,u)=>blocksOf(p.id).filter(b=>b.unit===u.id&&!b.rv&&bdone(b)).reduce((n,b)=>n+b.dur,0);
+/* ---------- 科目複習：每 7 天一輪，各科次數平均分開，同一天不重複同科 ---------- */
+function planSubs(p){const now=up15(new Date()),due=D(p.due),base=D(p.from),from=base>now?base:now,mine=o=>o.it.plan===p.id&&!bdone(o.it),kept=blocksOf(p.id).filter(bdone),placed=[],used={},has=new Set();let miss=0;
+  for(const b of kept){used[bk(b)]=(used[bk(b)]||0)+b.dur;has.add(b.unit+bk(b))}
+  const f=FW[p.win==='any'?S().focus:p.win];
+  const slot=d=>{const lo=new Date(Math.max(d,from)),hi=new Date(Math.min(addD(d,1),due));if(lo>=hi)return null;let best=null;
+    for(const g of gaps(lo,hi,p.buf,mine,placed,p.days))for(let s=up15(g.s);addM(s,p.chunk)<=g.e;s=addM(s,15)){const h=s.getHours()+s.getMinutes()/60,inF=h>=f[0]&&h+p.chunk/60<=f[1];if(inF)return s;if(p.win==='any'&&!best)best=s}return best};
+  for(let w=base,n=0;w<due;w=addD(w,7),n++){const end=addD(w,7);if(end<=from)continue;const days=[],full=[];for(let d=w;d<end&&d<due;d=addD(d,1))if(p.days.includes(d.getDay())){full.push(d);if(addD(d,1)>from)days.push(d)}
+    if(!days.length)continue;
+    [...p.units].sort((a,b)=>b.per-a.per).forEach((u,ui)=>{const dn=kept.filter(b=>b.unit===u.id&&bk(b)>=key(w)&&bk(b)<key(end)).length,open=days.filter(d=>!has.has(u.id+key(d)));
+      const aim=Math.min(u.per,Math.ceil(u.per*full.length/p.days.length)),want=Math.min(aim-dn,open.length);
+      for(let j=0;j<want;j++){const ideal=((j+.5)*days.length/want+ui+n)%days.length;
+        const order=open.filter(d=>!has.has(u.id+key(d))&&(used[key(d)]||0)+p.chunk<=p.cap).map(d=>{const i=days.indexOf(d),near=has.has(u.id+key(addD(d,-1)))||has.has(u.id+key(addD(d,1)));return[d,(used[key(d)]||0)/p.chunk*2+Math.abs(i-ideal)*.5+(near?1.5:0)]}).sort((a,b)=>a[1]-b[1]);
+        let ok=false;for(const[d]of order){const s=slot(d);if(!s)continue;const k=key(d);placed.push({s,e:addM(s,p.chunk),it:{buf:p.buf},m:p.chunk,u,rv:0});used[k]=(used[k]||0)+p.chunk;has.add(u.id+k);ok=true;break}
+        if(!ok&&!(days.length<full.length&&!order.length))miss+=p.chunk}})}
+  placed.sort((a,b)=>a.s-b.s);return{placed,miss,skipRv:0}}
+function planStudy(p){if(p.sub)return planSubs(p);const now=up15(new Date()),due=D(p.due),from=D(p.from)>now?D(p.from):now,mine=o=>o.it.plan===p.id&&!bdone(o.it),kept=blocksOf(p.id).filter(bdone),f=FW[S().focus],days=[];
+  for(let d=d0(from);d<due;d=addD(d,1))if(p.days.includes(d.getDay()))days.push(d);
+  const parts=[];for(const u of p.units){let left=u.mins-unitMin(p,u);while(left>0){parts.push({u,m:Math.min(p.chunk,left)});left-=p.chunk}}
+  const WE=d=>d.getDay()%6===0,capOf=d=>p.exam&&WE(d)?p.capE:p.cap,learnEnd=p.exam?addD(d0(due),1-(p.fin||0)):due;
+  const run=(even,all)=>{const LD=p.exam&&!all?days.filter(d=>d<learnEnd):days,placed=[],used={};for(const b of kept)used[bk(b)]=(used[bk(b)]||0)+b.dur;let prev=from,miss=0,skipRv=0;
+    const put=(m,u,rv,lo0,ds)=>{for(const d of ds){const k=key(d);if((used[k]||0)+m>capOf(d))continue;const w=p.exam&&(WE(d)?p.we:p.wk),lo=new Date(Math.max(w?at(d,w[0]):d,lo0)),hi=new Date(Math.min(w?at(d,w[1]):addD(d,1),due));if(lo>=hi)continue;const meal=w&&WE(d)?[['12:00',60],['18:00',60]].map(([t,n])=>({s:at(d,t),e:addM(at(d,t),n),it:{buf:0}})):[];
+        let best=null;for(const g of gaps(lo,hi,p.buf,mine,[...placed,...meal],p.days,!!w)){for(let s=up15(g.s);addM(s,m)<=g.e;s=addM(s,15)){const h=s.getHours(),inF=!!w||(h>=f[0]&&h+m/60<=f[1]);if(!best||(inF&&!best.inF))best={s,inF};if(inF)break}if(best?.inF)break}
+        if(best){const q={s:best.s,e:addM(best.s,m),it:{buf:p.buf},m,u,rv};placed.push(q);used[k]=(used[k]||0)+m;return q}}return null};
+    parts.forEach((x,i)=>{const c=even?Math.floor(i*LD.length/parts.length):0,q=put(x.m,x.u,0,prev,LD.slice(c).filter(d=>addD(d,1)>prev));if(q)prev=q.e;else miss+=x.m});
+    if(p.exam&&p.fin){const fd=days.filter(d=>d>=learnEnd);[...new Set(p.units.map(u=>u.s))].forEach((n,i)=>{const u={id:'f'+n,t:n+' 考前總複習'};if(kept.some(b=>b.unit===u.id)||!fd.length)return;const j=i%fd.length;if(!put(45,u,9,new Date(Math.max(learnEnd,prev)),[...fd.slice(j),...fd.slice(0,j)]))skipRv++})}
+    if(p.rev&&!miss)for(const u of p.units){const L=[...placed.filter(q=>q.u===u&&!q.rv).map(q=>q.s),...kept.filter(b=>b.unit===u.id&&!b.rv).map(b=>D(b.start))];if(!L.length)continue;const end=new Date(Math.max(...L));
+      RV.forEach((n,i)=>{if(kept.some(b=>b.unit===u.id&&b.rv===i+1))return;const t=addD(d0(end),n);if(t>=due)return;if(!put(RM,u,i+1,new Date(Math.max(t,from)),days.filter(d=>d>=t&&dd(t,d)<=2)))skipRv++})}
+    placed.sort((a,b)=>a.s-b.s);return{placed,miss,skipRv}};
+  const a=run(p.mode!=='asap');if(!a.miss||p.mode==='asap')return a;let b=run(false);if(b.miss&&p.exam){const c=run(false,true);if(c.miss<b.miss)b=c}return b.miss<a.miss?b:a}
+function studyChanges(p){const r=planStudy(p),ch={[p.id]:p};for(const b of blocksOf(p.id))if(!bdone(b))ch[b.id]=null;
+  for(const q of r.placed){const id='e'+uid();ch[id]={k:'e',id,title:(q.rv&&q.rv<9||p.sub?'複習：':'')+q.u.t,start:ls(q.s),dur:q.m,cat:p.cat,buf:p.buf,rem:[10],plan:p.id,unit:q.u.id,rv:q.rv,note:p.title+(q.rv&&q.rv<9?'，第 '+q.rv+' 次複習':''),ex:[],done:{},rep:null}}
+  return[ch,r]}
+const both=()=>[...all('t'),...all('l')].sort((x,y)=>x.due<y.due?-1:1);
+const prog=t=>{if(t.sub){const b=blocksOf(t.id),m=b.reduce((n,x)=>n+x.dur,0),dn=b.filter(bdone).reduce((n,x)=>n+x.dur,0);return{dn,pl:m,m,pc:Math.round(dn/m*100)||0}}if(t.k==='l'){const m=t.units.reduce((n,u)=>n+u.mins,0),dn=t.units.reduce((n,u)=>n+Math.min(u.mins,unitMin(t,u)),0),ids=t.units.map(u=>u.id);return{dn,pl:blocksOf(t.id).filter(b=>!b.rv&&ids.includes(b.unit)).reduce((n,b)=>n+b.dur,0),pc:Math.round(dn/m*100)||0,m}}const b=blocksOf(t.id);const dn=b.filter(x=>x.done?.[key(D(x.start))]).reduce((n,x)=>n+x.dur,0);return{dn,pl:b.reduce((n,x)=>n+x.dur,0),pc:Math.min(100,Math.round(dn/t.mins*100)||0)}};
+
+/* ---------- 修改行程（含重複範圍） ---------- */
+const clean=it=>{const x=JSON.parse(JSON.stringify(it));x.ex=x.ex||[];x.done=x.done||{};return x};
+function ask(verb){return new Promise(r=>{const a=$('#ask');a.innerHTML='<div class="in"><h2>這是重複行程，要'+verb+'哪些？</h2><button data-r="one">只有這一次</button><button data-r="next">這次和之後</button><button data-r="all">全部</button><button data-r="">取消</button></div>';
+  let v=null;a.onclick=e=>{const b=e.target.closest('[data-r]');if(b){v=b.dataset.r||null;a.close()}};a.onclose=()=>r(v);a.showModal()})}
+async function change(o,next,label){ // next：這次發生的新內容；null 為刪除
+  const it=o.it;if(!items.has(it.id)&&it.id)return;
+  if(!it.rep)return commit({[it.id]:next?{...next,id:it.id}:null},label);
+  let sc=await ask(next?'修改':'刪除');if(!sc)return false;
+  const first=o.k===key(expand(D(it.start),addD(D(it.start),800),[{...it,ex:[]}])[0]?.s||D(it.start));if(sc==='next'&&first)sc='all';
+  const b=clean(it),ch={};
+  if(sc==='one'){b.ex.push(o.k);const dn=b.done[o.k];delete b.done[o.k];ch[it.id]=b;if(next){const id='e'+uid(),n=clean(next);n.id=id;delete n.uid;n.rep=null;n.ex=[];n.done=dn?{[n.start.slice(0,10)]:1}:{};ch[id]=n}}
+  else if(sc==='next'){b.rep.until=key(addD(D(o.k),-1));ch[it.id]=b;if(next){const id='e'+uid(),n=clean(next);n.id=id;delete n.uid;fixDays(n,it,o);n.ex=[];n.done={};ch[id]=n}}
+  else if(!next)ch[it.id]=null;
+  else{const n=clean(next),del=dd(o.s,D(n.start)),sh=k=>key(addD(D(k),del));fixDays(n,it,o);
+    n.start=key(addD(D(it.start),del))+'T'+n.start.slice(11);n.ex=b.ex.map(sh);n.done=Object.fromEntries(Object.keys(b.done).map(k=>[sh(k),1]));n.id=it.id;ch[it.id]=n}
+  return commit(ch,label)}
+function fixDays(n,it,o){const del=dd(o.s,D(n.start));if(del&&n.rep?.f==='w'&&JSON.stringify(n.rep.days)===JSON.stringify(it.rep.days))n.rep.days=n.rep.days.map(x=>(((x+del)%7)+7)%7).sort()}
+function toggle(o){const n=clean(o.it);isDone(o)?delete n.done[o.k]:n.done[o.k]=1;commit({[n.id]:n},isDone(o)?'已改為未完成':'已完成「'+o.it.title+'」')}
+
+/* ---------- 繪製 ---------- */
+let noHello=false,showHello=false;const setHello=v=>{showHello=v;noHello=!v;try{v?localStorage.removeItem('planner-nohello'):localStorage.setItem('planner-nohello','1')}catch{}render()};try{noHello=!!localStorage.getItem('planner-nohello')}catch{}
+let occMap=[];const reg=o=>occMap.push(o)-1;
+const cc=i=>'var(--c'+(+i||0)+')';
+function range(){if(view==='day')return[cur,addD(cur,1)];if(view==='week')return[mon(cur),addD(mon(cur),7)];
+  if(view==='month'){const a=mon(new Date(cur.getFullYear(),cur.getMonth(),1));return[a,addD(a,42)]}
+  if(view==='gantt')return[mon(cur),addD(mon(cur),28)];
+  if(view==='stats'&&statR==='week')return[mon(cur),addD(mon(cur),7)];
+  if(view==='stats')return[new Date(cur.getFullYear(),cur.getMonth(),1),new Date(cur.getFullYear(),cur.getMonth()+1,1)];
+  return[cur,addD(cur,30)]}
+function title(a,b){if(view==='plans')return '學習計畫';const e=addD(b,-1);if(view==='month'||(view==='stats'&&statR==='month'))return cur.getFullYear()+' 年 '+(cur.getMonth()+1)+' 月';
+  if(view==='day')return cur.getFullYear()+' 年 '+md(cur);return a.getFullYear()+' 年 '+(a.getMonth()+1)+'/'+a.getDate()+' – '+(e.getMonth()+1)+'/'+e.getDate()}
+function render(){
+  occMap=[];const [a,b]=range(),V=$('#view');$('#ttl').textContent=title(a,b);
+  $$('#nav [data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===view));$('#bmore').setAttribute('aria-pressed',['list','gantt','stats'].includes(view));$('#undo').disabled=!undoS.length;$('#ttl').disabled=view==='plans';for(const i of ['prev','next','today'])$('#'+i).hidden=view==='plans';
+  const y=V.scrollTop,x=V.scrollLeft,fid=document.activeElement?.id,sel=document.activeElement?.selectionStart;
+  V.innerHTML=({day:grid,week:grid,month,list,plans,gantt,stats})[view](a,b);
+  if((view==='day'||view==='week')&&!scrolled){const n=new Date(),h=a<=n&&n<b?Math.max(0,n.getHours()-1.5):parseInt(S().ws);V.scrollTop=h*52;scrolled=true;
+    if(view==='week'&&a<=n&&n<b&&V.scrollWidth>V.clientWidth)V.scrollLeft=dd(a,n)*92-60}
+  else{V.scrollTop=y;V.scrollLeft=x}
+  if(fid==='q'){const q=$('#q');q?.focus();q?.setSelectionRange(sel,sel)}
+  $('#hello')?.remove();if(ready&&(showHello||(!noHello&&!all('e').length&&!all('t').length&&!all('l').length&&['day','week','month'].includes(view))))V.insertAdjacentHTML('afterend','<div id="hello"><button class="cls" data-a="bye" aria-label="隱藏這張卡片">×</button><h2>'+(all('e').length?'快速開始':'從第一個行程開始')+'</h2><p>在格線上拖曳就能新增。有考試或報告要準備，就建立任務，讓它自動排進空檔。</p><div class="r"><button class="p" data-a="newplan">建立學習計畫</button><button data-a="newexam">輸入段考範圍</button><button data-a="newtask">新增任務</button><button data-a="tpl">套用範本</button><button data-a="demo">載入示範資料</button></div></div>');
+  side()}
+const evCls=(o,cf)=>'ev'+(isDone(o)?' done':'')+(cf?.has(o)?' cf':'');
+function grid(a,b){const n=dd(a,b),occ=expand(a,b),cs=conflicts(occ),cf=new Set(cs.filter(c=>c.c===2).flatMap(c=>[c.a,c.b])),st=S(),now=new Date();
+  const hh=s=>{const[x,y]=s.split(':');return(+x+y/60)};let head='<div class="dh gut"></div>',cols='<div class="gut" style="height:calc(var(--h)*24)">'+Array.from({length:23},(_,i)=>'<span class="num" style="top:calc(var(--h)*'+(i+1)+')">'+(i+1)+':00</span>').join('')+'</div>';
+  for(let i=0;i<n;i++){const d=addD(a,i),e=addD(d,1),k=key(d),L=occ.filter(o=>o.s<e&&o.e>d),ad=L.filter(o=>o.it.all),ts=L.filter(o=>!o.it.all);
+    head+='<div class="dh'+(k===key(now)?' now':'')+'"><button data-day="'+k+'" aria-label="看 '+md(d)+'">'+WD[d.getDay()]+'<b class="num">'+d.getDate()+'</b></button><div class="ad">'+ad.map(o=>'<button class="'+evCls(o)+'" style="background:'+cc(o.it.cat)+'" data-o="'+reg(o)+'">'+H(o.it.title)+'</button>').join('')+'</div></div>';
+    // 重疊分欄
+    let cl=[],end=0;const pos=new Map(),flush=()=>{const m=Math.max(...cl.map(o=>pos.get(o)))+1;cl.forEach(o=>pos.set(o,[pos.get(o),m]));cl=[]};
+    for(const o of ts){if(cl.length&&o.s>=end)flush();if(!cl.length)end=0;const u=new Set(cl.filter(q=>q.e>o.s).map(q=>pos.get(q)));let c=0;while(u.has(c))c++;pos.set(o,c);cl.push(o);end=Math.max(end,o.e)}if(cl.length)flush();
+    const pc=t=>(Math.min(Math.max(t-d,0),DAY)/DAY*100);
+    cols+='<div class="col" data-d="'+k+'" style="--a:'+(st.days.includes(d.getDay())?hh(st.ws)/24*100:100)+'%;--b:'+hh(st.we)/24*100+'%">'+ts.map(o=>{const[c,m]=pos.get(o),t=pc(o.s),h=Math.max(pc(o.e)-t,1.4),bf=o.it.buf||0,w='left:calc('+c/m*100+'% + 2px);width:calc('+100/m+'% - 5px);',bh=bf/14.4,short=(o.e-o.s)/MIN<45;
+      return (bf&&!isDone(o)?'<i class="bf" style="'+w+'top:'+Math.max(0,t-bh)+'%;height:'+Math.min(bh,t)+'%"></i><i class="bf" style="'+w+'top:'+(t+h)+'%;height:'+Math.min(bh,100-t-h)+'%"></i>':'')
+      +'<button class="'+evCls(o,cf)+'" data-o="'+reg(o)+'" style="'+w+'top:'+t+'%;height:'+h+'%;background:'+cc(o.it.cat)+'" title="'+H(o.it.title)+'"><b>'+H(o.it.title)+'</b>'+(short?'':'<span class="num">'+hm(o.s)+'–'+hm(o.e)+(o.it.rep?'（重複）':'')+'</span>')+(cf.has(o)&&!short?'<span>　重疊</span>':'')+'<i class="rs"></i></button>'}).join('')
+      +(k===key(now)?'<div class="nowl" style="top:'+pc(now)+'%"></div>':'')+'</div>'}
+  return '<div class="tg'+(n===1?' one':'')+'" style="--n:'+n+'">'+head+cols+'</div>'}
+function month(a,b){const occ=expand(a,b),cf=new Set(conflicts(occ).filter(c=>c.c===2).flatMap(c=>[c.a,c.b])),mx=innerWidth<600?3:4;
+  return '<div class="mg">'+['一','二','三','四','五','六','日'].map(x=>'<div class="w">'+x+'</div>').join('')+Array.from({length:42},(_,i)=>{const d=addD(a,i),k=key(d),L=occ.filter(o=>o.s<addD(d,1)&&o.e>d),n=L.length>mx?mx-1:mx;
+    return '<div class="mc'+(d.getMonth()!==cur.getMonth()?' o':'')+(k===key(new Date())?' now':'')+'" data-d="'+k+'"><button class="d num" data-day="'+k+'" aria-label="看 '+md(d)+'">'+d.getDate()+'</button>'+L.slice(0,n).map(o=>'<button class="'+evCls(o)+'" style="background:'+cc(o.it.cat)+(cf.has(o)?';outline:2px solid var(--hot);outline-offset:-2px':'')+'" data-o="'+reg(o)+'"><b style="display:inline">'+H(o.it.title)+'</b></button>').join('')+(L.length>n?'<button class="more" data-day="'+k+'" aria-label="還有 '+(L.length-n)+' 項">'+(mx===3?'+'+(L.length-n):'還有 '+(L.length-n)+' 項')+'</button>':'')+'</div>'}).join('')+'</div>'}
+function list(a,b){const q=query.trim().toLowerCase();if(q){a=addD(cur,-180);b=addD(cur,365)}
+  let L=expand(a,b);if(q)L=L.filter(o=>(o.it.title+' '+(o.it.note||'')).toLowerCase().includes(q)).slice(0,200);
+  const by={};for(const o of L)(by[key(o.s<a?a:o.s)]??=[]).push(o);
+  return '<div class="pad"><label class="f" for="q">搜尋標題或備註（前半年到後一年）<input id="q" type="search" value="'+H(query)+'"></label>'+(L.length?Object.keys(by).sort().map(k=>'<h3 class="day">'+md(D(k))+(k===key(new Date())?'　<span class="hot">今天</span>':'')+(q?'　<span class="mut">'+k.slice(0,4)+'</span>':'')+'</h3>'+by[k].map(o=>{const i=reg(o);return '<div class="li'+(isDone(o)?' done':'')+'"><input type="checkbox" aria-label="完成 '+H(o.it.title)+'" data-c="'+i+'" '+(isDone(o)?'checked':'')+'><span class="num mut">'+(o.it.all?'整天':hm(o.s)+'–'+hm(o.e))+'</span><button data-o="'+i+'"><i class="dot" style="background:'+cc(o.it.cat)+'"></i>'+(isDone(o)?'<s>'+H(o.it.title)+'</s>':H(o.it.title))+(o.it.rep?'　<span class="mut">'+repT(o.it.rep)+'</span>':'')+'</button></div>'}).join('')).join(''):'<div class="empty"><h2 style="margin-top:24px">'+(q?'找不到符合的行程':'這 30 天沒有行程')+'</h2></div>')+'</div>'}
+function plans(){const now=new Date(),P=all('l').sort((x,y)=>x.due<y.due?-1:1);
+  if(!P.length)return '<div class="pad"><div class="empty"><h2>還沒有學習計畫</h2><p style="margin-top:8px">列出要學的單元和大概時數，選好目標日期，就會依順序排進你的空檔。讀完一個單元後，還會安排第 1、3、7 天的短複習。</p><p style="margin-top:8px">已經學過、只想固定複習各科，就用科目複習：填每科一週幾次，會自動輪流排好。</p><div class="r"><button class="p" data-a="newplan">建立學習計畫</button><button data-a="newexam">輸入段考範圍</button><button data-a="newsub">排科目複習</button></div></div></div>';
+  return '<div class="pad"><div class="ck"><button class="p" data-a="newplan">新增學習計畫</button><button data-a="newexam">輸入段考範圍</button><button data-a="newsub">排科目複習</button></div>'+P.map(p=>{const g=prog(p),B=blocksOf(p.id).sort((x,y)=>x.start<y.start?-1:1),X=p.exam?addD(d0(D(p.due)),1):D(p.due),n=dd(now,X),late=B.filter(b=>!bdone(b)&&addM(D(b.start),b.dur)<now),miss=g.m-g.pl,td=B.filter(b=>bk(b)===key(now)),nx=B.find(b=>!bdone(b)&&D(b.start)>now),rv=B.filter(b=>b.rv);
+    const row=b=>{const i=reg({it:b,s:D(b.start),e:addM(D(b.start),b.dur),k:bk(b)});return '<div class="li"><input type="checkbox" aria-label="完成 '+H(b.title)+'" data-c="'+i+'" '+(bdone(b)?'checked':'')+'><span class="num mut">'+hm(D(b.start))+'–'+hm(addM(D(b.start),b.dur))+'</span><button data-o="'+i+'">'+(bdone(b)?'<s>'+H(b.title)+'</s>':H(b.title))+'</button></div>'};
+    return '<section class="pl" style="border-color:'+cc(p.cat)+'"><div class="t"><div><h2>'+H(p.title)+'</h2><span class="mut">'+(p.exam?'考試 ':'目標 ')+md(X)+'，'+(g.pc>=100?(p.sub?'全部複習完了':'全部讀完了'):n<0?'已過 '+(-n)+' 天':n?'剩 '+n+' 天':'就是今天')+'。已完成 '+durT(g.dn)+'／'+durT(g.m)+(rv.length?'，複習 '+rv.filter(bdone).length+'／'+rv.length+' 次':'')+'</span></div><div class="ck"><button data-l="'+p.id+'">編輯</button><button data-rl="'+p.id+'" '+(late.length?'class="p"':'')+'>重新排入</button></div></div>'
+    +(late.length?'<p class="hot" style="margin-top:8px">有 '+late.length+' 塊過了時間還沒打勾。已經讀完就到清單打勾，沒讀就按「重新排入」。</p>':'')+(miss>0?'<p class="hot" style="margin-top:8px">還有 '+durT(miss)+'沒排進去，試試延後目標日或提高每天時數。</p>':'')
+    +'<h3 style="margin-top:16px">今天</h3>'+(td.length?td.map(row).join(''):'<p class="mut">今天沒有安排。'+(nx?'下一次是 '+md(D(nx.start))+' '+hm(D(nx.start))+'「'+H(nx.title)+'」。':'')+'</p>')
+    +'<h3 style="margin-top:18px">'+(p.sub?'各科複習':p.exam?'各科範圍':'單元進度')+'</h3>'+(p.exam?[...new Set(p.units.map(u=>u.s))].map(n=>{const U=p.units.filter(u=>u.s===n),ok=u=>unitMin(p,u)>=u.mins,k=U.filter(ok).length,d=U.reduce((a,u)=>a+Math.min(u.mins,unitMin(p,u)),0),m=U.reduce((a,u)=>a+u.mins,0);return '<div class="un"><span>'+H(n)+'<br><span class="mut">'+U.map(u=>{const x=H(u.t.slice(n.length).trim()||'全部範圍');return ok(u)?'<s>'+x+'</s>':x}).join('、')+'</span></span><div class="bar"><b style="width:'+d/m*100+'%;background:'+cc(p.cat)+'"></b></div><em class="num">'+k+'／'+U.length+' 項</em></div>'}):p.units.map(u=>{if(p.sub){const L=B.filter(b=>b.unit===u.id),k=L.filter(bdone).length,x=L.find(b=>!bdone(b)&&D(b.start)>now);return '<div class="un"><span>'+H(u.t)+'<br><span class="mut">每週 '+u.per+' 次'+(x?'，下次 '+md(D(x.start))+' '+hm(D(x.start)):'')+'</span></span><div class="bar"><b style="width:'+(L.length?k/L.length*100:0)+'%;background:'+cc(p.cat)+'"></b></div><em class="num">'+k+'／'+L.length+' 次</em></div>'}const d=unitMin(p,u),pc=Math.min(100,Math.round(d/u.mins*100)),l=B.filter(b=>b.unit===u.id&&!b.rv).at(-1);return '<div class="un"><span>'+H(u.t)+'<br><span class="mut">'+(pc>=100?'已讀完':l?'預計 '+md(D(l.start))+' 讀完':'尚未排入')+'</span></span><div class="bar"><b style="width:'+pc+'%;background:'+cc(p.cat)+'"></b></div><em class="num">'+Math.round(d/6)/10+'／'+Math.round(u.mins/6)/10+' 小時</em></div>'})).join('')+'</section>'}).join('')+'</div>'}
+function gantt(a,b){const T=both().filter(t=>D(t.due)>a&&D(t.from||t.due)<b).sort((x,y)=>x.due<y.due?-1:1),pc=t=>Math.min(100,Math.max(0,(t-a)/(b-a)*100)),now=new Date();
+  const M=expand(a,b).filter(o=>o.it.all&&o.it.dur>=2880);
+  const row=(nm,inner,at)=>'<div class="gr"><button class="nm" '+at+'>'+nm+'</button><div class="tr">'+inner+(now>=a&&now<b?'<i class="nowl" style="left:'+pc(now)+'%;right:auto;top:0;bottom:0;border-top:0;border-left:2px solid var(--hot)"></i>':'')+'</div></div>';
+  return '<div class="gt"><div class="gr" style="position:sticky;top:0;z-index:6;background:var(--bg)"><div class="nm">任務</div><div class="tr">'+Array.from({length:28},(_,i)=>{const d=addD(a,i);return '<span class="num" style="left:'+i/28*100+'%;width:'+100/28+'%;'+(key(d)===key(now)?'color:var(--hot);font-weight:700':'')+'">'+d.getDate()+'</span>'}).join('')+'</div></div>'
+  +T.map(t=>{const l=pc(D(t.from||key(now))),r=pc(D(t.due)),p=prog(t);return row(H(t.title)+'<br><span class="mut">完成 '+p.pc+'%</span>','<div class="gb" data-g="'+t.id+'" title="拖曳可整段移動" style="left:'+l+'%;width:'+Math.max(1,r-l)+'%;background:'+cc(t.cat)+'"></div>'+blocksOf(t.id).filter(e=>D(e.start)>=a&&D(e.start)<b).map(e=>'<i class="gk'+(e.done?.[e.start.slice(0,10)]?' done':'')+'" style="left:'+pc(D(e.start))+'%;width:'+Math.max(.6,e.dur/14.4/28)+'%;background:'+cc(t.cat)+'"></i>').join('')+(D(t.due)<=b?'<i class="ge" data-ge="'+t.id+'" title="拖曳可改截止日" style="left:'+r+'%"></i>':''),(t.k==='l'?'data-l':'data-t')+'="'+t.id+'"')}).join('')
+  +M.map(o=>row(H(o.it.title),'<div class="gb solid" style="cursor:default;left:'+pc(o.s)+'%;width:'+(pc(o.e)-pc(o.s))+'%;background:'+cc(o.it.cat)+'"></div>','data-o="'+reg(o)+'"')).join('')
+  +(T.length||M.length?'<p class="mut" style="padding:12px 16px">淺色是可用期間，深色是排好的工作塊，右端的洋紅色把手是截止日。拖曳把手改截止日，拖曳長條整段移動。</p>':'<div class="pad"><h2>這四週沒有任務</h2><p>學習計畫、有截止日的任務和跨兩天以上的整天行程會出現在這裡。</p><p style="margin-top:12px"><button class="p" data-a="newtask">新增任務</button></p></div>')+'</div>'}
+function stats(a,b){const now=new Date(),O=expand(a,b).filter(o=>!o.it.all&&o.s>=a),hrs=l=>l.reduce((n,o)=>n+(o.e-o.s)/36e5,0),f=n=>Math.round(n*10)/10,past=O.filter(o=>o.e<=now),dn=past.filter(isDone),cats=S().cats;
+  const c=cats.map((n,i)=>[n,hrs(O.filter(o=>+o.it.cat===i)),cc(i)]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]),mc=Math.max(1,...c.map(x=>x[1]));
+  const ds=Array.from({length:dd(a,b)},(_,i)=>{const d=addD(a,i),l=O.filter(o=>o.k===key(d));return[statR==='week'?md(d):(d.getMonth()+1)+'/'+d.getDate(),hrs(l),hrs(l.filter(isDone))]}),mh=Math.max(1,...ds.map(x=>x[1]));
+  const T=both(),FD=all('f').filter(x=>x.d>=key(a)&&x.d<key(b)),fm={};let fn=0,ft=0;for(const x of FD)for(const q of x.l){const z=fm[q.t]??={m:0,n:0};z.m+=q.m;z.n+=q.n;fn+=q.n;ft+=q.m}const fl=Object.entries(fm).sort((x,y)=>y[1].m-x[1].m).slice(0,12);
+  const pom=fl.length?'<section style="margin-top:36px"><h2>番茄鐘專注紀錄</h2><p class="mut">共 '+fn+' 顆番茄，'+durT(ft)+'</p>'+fl.map(([t,z])=>'<div class="hb"><span>'+H(t)+'</span><i style="width:'+z.m/fl[0][1].m*100+'%;background:var(--hot)"></i><em class="num">'+z.m+' 分</em></div>').join('')+'</section>':'';
+  return '<div class="pad"><div class="ck"><button data-sr="week" '+(statR==='week'?'class="p"':'')+'>這一週</button><button data-sr="month" '+(statR==='month'?'class="p"':'')+'>這個月</button></div>'
+  +'<div class="kp"><div><div class="big num hot">'+(past.length?Math.round(dn.length/past.length*100)+'%':'–')+'</div>完成率<br><span class="mut">'+(past.length?'已結束 '+past.length+' 項，完成 '+dn.length+' 項':'還沒有已結束的行程')+'</span></div><div><div class="big num">'+f(hrs(O))+'</div>排定時數<br><span class="mut">共 '+O.length+' 項</span></div><div><div class="big num">'+f(hrs(O.filter(isDone)))+'</div>已完成時數</div></div>'
+  +(O.length?'<div class="two"><section><h2>時間花在哪</h2>'+c.map(x=>'<div class="hb"><span>'+H(x[0])+'</span><i style="width:'+x[1]/mc*100+'%;background:'+x[2]+'"></i><em class="num">'+f(x[1])+' 小時</em></div>').join('')+'</section><section><h2>每天排了多少</h2><p class="mut">深色是已完成的部分</p>'+ds.map(x=>'<div class="hb" style="padding:'+(statR==='week'?6:2)+'px 0"><span class="num">'+x[0]+'</span><i style="width:'+x[1]/mh*100+'%;height:'+(statR==='week'?26:16)+'px;background:linear-gradient(to right,var(--act) '+(x[1]?x[2]/x[1]*100:0)+'%,color-mix(in srgb,var(--act) 28%,var(--bg)) 0)"></i><em class="num">'+f(x[1])+' 小時</em></div>').join('')+'</section></div>':'<h2>這段期間沒有行程可以統計</h2>')
+  +pom+(T.length?'<section style="margin-top:36px"><h2>任務進度</h2>'+T.map(t=>{const p=prog(t);return '<div class="hb"><span>'+H(t.title)+'</span><i style="background:linear-gradient(to right,'+cc(t.cat)+' '+p.pc+'%,var(--line) 0)"></i><em class="num">'+p.pc+'%</em></div>'}).join('')+'</section>':'')+'</div>'}
+let cfl=[];
+function side(){const now=new Date();cfl=conflicts(expand(now,addD(d0(now),14)));
+  $('#bside').textContent='任務與衝突'+(cfl.length?'（'+cfl.length+'）':'');
+  $('#scf').innerHTML='<div class="h"><h2>未來兩週的衝突</h2></div>'+(cfl.length?cfl.slice(0,12).map((c,i)=>'<div class="card"><b class="'+(c.c===2?'hot':'')+'">'+(c.c===2?'時間重疊':'緩衝不足')+'</b>　<span class="num">'+md(c.b.s)+'</span><br>'+H(c.a.it.title)+' <span class="num mut">'+hm(c.a.s)+'–'+hm(c.a.e)+'</span><br>'+H(c.b.it.title)+' <span class="num mut">'+hm(c.b.s)+'–'+hm(c.b.e)+'</span><div class="r"><button data-fix="'+i+'">把後者移到空檔</button><button data-see="'+key(c.b.s)+'">查看</button></div></div>').join(''):'<p class="mut">沒有衝突。</p>');
+  const T=all('t').sort((x,y)=>x.due<y.due?-1:1);
+  $('#stk').innerHTML='<div class="h"><h2>任務</h2><button data-a="newtask">新增</button></div>'+(T.length?T.map(t=>{const p=prog(t),n=dd(now,D(t.due)),late=blocksOf(t.id).some(e=>addM(D(e.start),e.dur)>D(t.due)),miss=t.mins-p.pl;
+    return '<div class="card"><i class="dot" style="background:'+cc(t.cat)+'"></i><b>'+H(t.title)+'</b><br><span class="mut">'+(p.pc>=100?'已完成':n<0?'已過期 '+(-n)+' 天':n?'剩 '+n+' 天':'今天截止')+'，已完成 '+durT(p.dn)+'／'+durT(t.mins)+'</span><div class="bar"><b style="width:'+p.pc+'%;background:'+cc(t.cat)+'"></b></div>'+(miss>0?'<div class="hot">還有 '+durT(miss)+'沒排進去</div>':'')+(late?'<div class="hot">有工作塊晚於截止日</div>':'')+'<div class="r"><button data-t="'+t.id+'">編輯</button><button data-re="'+t.id+'">重新排入</button></div></div>'}).join(''):'<p class="mut">把考試、報告這類有截止日的事放這裡，會自動拆成工作塊排進空檔。</p>')}
+
+/* ---------- 視窗 ---------- */
+const dlg=$('#dlg');let draftFn=null;
+function open(html,init){dlg.innerHTML=html;draftFn=null;init?.(dlg);if(!dlg.open)dlg.showModal()}
+const opts=(l,v)=>l.map(([a,b])=>'<option value="'+a+'"'+(String(a)===String(v)?' selected':'')+'>'+H(b)+'</option>').join('');
+const catO=v=>opts(S().cats.map((c,i)=>[i,c]),v);
+const REM=[[0,'開始時'],[5,'5 分前'],[10,'10 分前'],[30,'30 分前'],[60,'1 小時前'],[1440,'1 天前'],[10080,'1 週前']],BUF=[[0,'不留'],[5,'5 分鐘'],[10,'10 分鐘'],[15,'15 分鐘'],[30,'30 分鐘'],[60,'1 小時']];
+const gcal=o=>{const z=d=>d.toISOString().replace(/[-:]|\.\d+/g,''),f=o.it.all?key(o.s).replace(/-/g,'')+'/'+key(o.e).replace(/-/g,''):z(o.s)+'/'+z(o.e);return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(o.it.title)+'&dates='+f+'&details='+encodeURIComponent(o.it.note||'')};
+function editEv(o,vals){const isNew=!o.it.id,it=o.it,r=it.rep;
+  open('<form id="fe"><h2>'+(isNew?'新增行程':'編輯行程')+'</h2><label class="f">標題<input id="e-t" required maxlength="200" value="'+H(it.title)+'"></label>'
+  +'<div class="g2"><label class="f">日期<input id="e-d" type="date" required value="'+key(o.s)+'"></label><label class="f" data-tm>開始<input id="e-s" type="time" required value="'+hm(o.s)+'"></label><label class="f"><span id="e-ul">時長（分鐘）</span><input id="e-m" type="number" min="1" max="20160" required value="'+(it.all?it.dur/1440:it.dur)+'"></label></div>'
+  +'<div class="ck"><label><input type="checkbox" id="e-a" '+(it.all?'checked':'')+'>整天</label>'+[30,60,90,120].map(m=>'<button type="button" data-m="'+m+'" data-tm>'+durT(m)+'</button>').join('')+'</div>'
+  +'<div id="e-w" class="warn" hidden></div>'
+  +'<div class="g2"><label class="f">分類<select id="e-c">'+catO(it.cat)+'</select></label><label class="f" data-tm>前後緩衝<select id="e-b">'+opts(BUF,it.buf||0)+'</select></label><label class="f">重複<select id="e-r">'+opts([['','不重複'],['d','每天'],['w','每週'],['m','每月同一日'],['y','每年']],r?.f||'')+'</select></label></div>'
+  +'<div id="e-rx" class="g2"><label class="f">間隔<input id="e-n" type="number" min="1" max="99" value="'+(r?.n||1)+'"></label><label class="f">到哪天為止（可留空）<input id="e-u" type="date" value="'+(r?.until||'')+'"></label></div>'
+  +'<fieldset id="e-wd"><legend>星期</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="wd" id="e-wd'+i+'" value="'+i+'" '+((r?.days||[o.s.getDay()]).includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset>'
+  +'<fieldset><legend>提醒（可複選，頁面開著時會跳出）</legend><div class="ck">'+REM.map(([v,t])=>'<label><input type="checkbox" name="rm" id="e-rm'+v+'" value="'+v+'" '+((it.rem||[]).includes(v)?'checked':'')+'>'+t+'</label>').join('')+'</div></fieldset>'
+  +'<label class="f">備註<textarea id="e-o" rows="2">'+H(it.note)+'</textarea></label>'
+  +(isNew?'':(it.all?'':'<div><button type="button" id="e-pm">用番茄鐘讀這項</button></div>')+'<a href="'+H(gcal(o))+'" target="_blank" rel="noopener" style="color:inherit">把這一次加到 Google 日曆</a>')
+  +'<div class="act">'+(isNew?'':'<button type="button" class="x" id="e-del">刪除</button><button type="button" id="e-dup">複製</button><button type="button" id="e-ok">'+(isDone(o)?'改為未完成':'標示完成')+'</button>')+'<i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
+    if(vals)for(const id in vals){const e=$('#'+id);if(e)typeof vals[id]==='boolean'?e.checked=vals[id]:e.value=vals[id]}
+    const V=id=>$('#e-'+id).value;
+    const read=()=>{const a=$('#e-a').checked,f=V('r'),x={...clean(it),k:'e',title:V('t').trim(),all:a,start:V('d')+'T'+(a?'00:00':V('s')),dur:Math.max(1,Math.round(+V('m')||1))*(a?1440:1),cat:+V('c'),buf:a?0:+V('b'),note:V('o'),rem:$$('[name=rm]:checked').map(e=>+e.value),rep:f?{f,n:Math.max(1,+V('n')||1),until:V('u')||null}:null};
+      if(f==='w'){x.rep.days=$$('[name=wd]:checked').map(e=>+e.value).sort();if(!x.rep.days.length)x.rep.days=[D(x.start).getDay()]}return x};
+    const upd=()=>{const a=$('#e-a').checked;$$('#fe [data-tm]').forEach(e=>e.hidden=a);$('#e-ul').textContent=a?'天數':'時長（分鐘）';$('#e-rx').hidden=!V('r');$('#e-wd').hidden=V('r')!=='w';
+      const w=$('#e-w');w.hidden=true;if(!V('d')||(!a&&!V('s')))return;const x=read();if(a)return;const s=D(x.start),me={it:{...x,done:{}},s,e:addM(s,x.dur),k:key(s)};
+      const h=expand(addD(s,-1),addD(me.e,1)).filter(q=>!(q.it.id===it.id&&it.id)).map(q=>[q,clash(me,q)]).filter(q=>q[1]);
+      if(h.length){w.hidden=false;w.innerHTML='<b class="hot">'+(h.some(q=>q[1]===2)?'時間重疊':'緩衝不足')+'</b>：'+h.map(q=>H(q[0].it.title)+' <span class="num">'+hm(q[0].s)+'–'+hm(q[0].e)+'</span>').join('、')+'<br><button type="button" id="e-mv" style="margin-top:8px">改到推薦的空檔</button>'}};
+    $('#fe').oninput=upd;$('#e-a').onchange=()=>{$('#e-m').value=$('#e-a').checked?1:60;upd()};
+    $('#fe').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m){$('#e-m').value=b.dataset.m;upd()}
+      if(b.id==='e-mv'){const x=read(),c=suggest(x.dur,21,'any',x.buf,q=>it.id&&q.it.id===it.id,1)[0];if(!c)return toast('三週內找不到這麼長的空檔');$('#e-d').value=key(c.s);$('#e-s').value=hm(c.s);upd()}
+      if(b.id==='e-del'){dlg.close();change(o,null,'已刪除「'+it.title+'」')}
+      if(b.id==='e-dup'){const x=read();x.title+='（複本）';x.rep=null;x.ex=[];x.done={};delete x.id;delete x.uid;delete x.task;delete x.plan;delete x.unit;delete x.rv;editEv({it:x,s:D(x.start),e:addM(D(x.start),x.dur),k:x.start.slice(0,10)})}
+      if(b.id==='e-pm')return pomo(o);
+      if(b.id==='e-ok'){dlg.close();toggle(o)}};
+    $('#fe').onsubmit=async e=>{e.preventDefault();const x=read();if(!x.title)return;dlg.close();
+      if(isNew||!it.rep){if(x.rep){const s=D(x.start);let d=s,i=0;while(!hits(x.rep,s,d)&&i++<400)d=addD(d,1);if(i<400)x.start=key(d)+x.start.slice(10)}
+        if(!isNew&&x.start.slice(0,10)!==o.k&&x.done[o.k]){delete x.done[o.k];x.done[x.start.slice(0,10)]=1}}
+      if(isNew){x.id='e'+uid();commit({[x.id]:x},'已新增「'+x.title+'」')}else await change(o,x,'已更新「'+x.title+'」')};
+    upd();draftFn=()=>({o:{it,s:ls(o.s),e:ls(o.e),k:o.k},v:Object.fromEntries([...$$('#fe [id]')].filter(e=>'value'in e&&e.tagName!=='BUTTON').map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]))});
+    if(isNew&&!vals)setTimeout(()=>$('#e-t')?.focus(),0)})}
+function newEv(s,dur=60,all){const it={k:'e',title:'',start:ls(s),dur,all:!!all,cat:0,buf:S().buf,rem:[10],note:'',ex:[],done:{},rep:null};editEv({it,s,e:addM(s,dur),k:key(s)})}
+function editTask(t){const isNew=!t;t=t||{k:'t',id:'t'+uid(),title:'',from:key(new Date()),due:key(addD(new Date(),7))+'T22:00',mins:300,chunk:60,cat:0,buf:S().buf};
+  open('<form id="ft"><h2>'+(isNew?'新增任務':'編輯任務')+'</h2><label class="f">要完成什麼<input id="t-t" required maxlength="200" placeholder="例如：準備期末考" value="'+H(t.title)+'"></label><div class="g2"><label class="f">最早開始<input id="t-f" type="date" required value="'+t.from.slice(0,10)+'"></label><label class="f">截止日<input id="t-d" type="date" required value="'+t.due.slice(0,10)+'"></label><label class="f">截止時間<input id="t-h" type="time" required value="'+t.due.slice(11)+'"></label></div>'
+  +'<div class="g2"><label class="f">總共要幾小時<input id="t-m" type="number" min="0.25" max="300" step="0.25" required value="'+t.mins/60+'"></label><label class="f">每塊多長<select id="t-c">'+opts([25,30,45,60,90,120,180].map(m=>[m,durT(m)]),t.chunk)+'</select></label><label class="f">塊與塊的緩衝<select id="t-b">'+opts(BUF,t.buf)+'</select></label></div><div class="g2"><label class="f">分類<select id="t-g">'+catO(t.cat)+'</select></label><label class="f">怎麼排<select id="t-p">'+opts([['even','平均分散到截止日'],['asap','盡早做完']],'even')+'</select></label></div>'
+  +'<div id="t-v"></div><div class="act">'+(isNew?'':'<button type="button" class="x" id="t-del">刪除</button>')+'<i></i><button type="button" data-x>取消</button><button class="p">排進行事曆</button></div></form>',()=>{
+    const V=i=>$('#t-'+i).value,read=()=>({...t,title:V('t').trim(),from:V('f'),due:V('d')+'T'+V('h'),mins:Math.max(15,Math.round((+V('m')||1)*60)),chunk:+V('c'),buf:+V('b'),cat:+V('g')});
+    const pv=()=>{if(!V('d')||!V('f')||!V('h'))return;const x=read(),p=planTask(x,V('p'));$('#t-v').innerHTML='<h3>'+(p.placed.length?'會排成 '+p.placed.length+' 塊':'排不進去')+'</h3>'+(p.miss?'<p class="hot">還有 '+durT(p.miss)+'找不到空檔。可以延後截止日、縮短每塊時間，或在設定放寬可排時段與每日上限。</p>':'')+'<p class="num mut">'+p.placed.slice(0,12).map(q=>md(q.s)+' '+hm(q.s)+'–'+hm(q.e)).join('<br>')+(p.placed.length>12?'<br>還有 '+(p.placed.length-12)+' 塊':'')+'</p>'};
+    $('#ft').oninput=pv;pv();
+    $('#ft').onsubmit=e=>{e.preventDefault();const x=read();if(!x.title)return;const[ch,pl]=taskChanges(x,V('p'));if(commit(ch,pl.placed.length?'已排入 '+pl.placed.length+' 塊「'+x.title+'」':'已儲存任務，但沒有空檔可排'))dlg.close()};
+    if(!isNew)$('#t-del').onclick=()=>{const ch={[t.id]:null};for(const b of blocksOf(t.id))ch[b.id]=null;dlg.close();commit(ch,'已刪除任務與它的工作塊')}})}
+const UP={cpp:['C++ 入門',[['輸入輸出與變數',2],['條件判斷',2],['迴圈',4],['陣列與字串',4],['函式與遞迴',4],['結構與排序',3],['vector、stack、queue、map',4],['綜合實作題',6]]],py:['Python 入門',[['變數與輸入輸出',2],['條件與迴圈',3],['串列與字串',3],['函式',2],['字典與集合',2],['檔案與模組',2],['小專案',5]]],ex:['段考複習',[['國文',3],['英文',3],['數學',5],['自然',4],['社會',3],['模擬測驗與訂正',3]]]};
+const SP={a:['國英數自社',[['國文',2],['英文',3],['數學',3],['自然',2],['社會',2]]],b:['國英數＋物化生',[['國文',2],['英文',3],['數學',3],['物理',2],['化學',2],['生物',1]]],c:['國英數＋史地公',[['國文',2],['英文',3],['數學',2],['歷史',2],['地理',2],['公民',1]]]};
+function editSub(p,isNew=!p){const st=S();p=p||{k:'l',sub:true,id:'l'+uid(),title:'各科複習',from:key(new Date()),due:key(addD(new Date(),27))+'T23:59',days:[0,1,2,3,4,5,6],cap:120,chunk:45,buf:st.buf,cat:0,win:'ev',units:[]};
+  const ur=u=>'<div class="ur" style="grid-template-columns:minmax(0,1fr) 128px 34px" data-u="'+H(u.id)+'"><input name="ut" aria-label="科目" maxlength="60" placeholder="科目" value="'+H(u.t)+'"><select name="up" aria-label="每週次數">'+opts([1,2,3,4,5,6,7].map(n=>[n,'每週 '+n+' 次']),u.per)+'</select><button type="button" data-rm class="x" aria-label="移除科目">×</button></div>',nu=(t='',per=2)=>({id:'u'+uid(),t,per});
+  open('<form id="fl"><h2>'+(isNew?'排科目複習':'編輯科目複習')+'</h2><label class="f">名稱<input id="l-t" required maxlength="100" value="'+H(p.title)+'"></label><div class="g2"><label class="f">從<input id="l-f" type="date" required value="'+p.from+'"></label><label class="f">到（例如考試前一天）<input id="l-d" type="date" required value="'+p.due.slice(0,10)+'"></label></div>'
+  +'<fieldset><legend>科目與次數（比較弱的科目可以多排幾次）</legend><div id="l-u" style="margin-top:6px">'+(p.units.length?p.units:SP.a[1].map(x=>nu(...x))).map(ur).join('')+'</div><div class="ck"><button type="button" id="l-a">加一科</button><select id="l-x" aria-label="換成常用科目組合" style="width:auto">'+opts([['','換成常用組合…'],...Object.entries(SP).map(([k,v])=>[k,v[0]])],'')+'</select></div></fieldset>'
+  +'<fieldset><legend>哪幾天複習</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="ld" id="l-d'+i+'" value="'+i+'" '+(p.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset>'
+  +'<div class="g2"><label class="f">時段<select id="l-w">'+opts([['ev','晚上（18 點後）'],['pm','下午'],['am','上午'],['any','有空就排']],p.win)+'</select></label><label class="f">每科一次多久<select id="l-k">'+opts([20,25,30,45,60,90].map(m=>[m,durT(m)]),p.chunk)+'</select></label><label class="f">每天最多幾小時<input id="l-c" type="number" min="0.5" max="14" step="0.5" required value="'+p.cap/60+'"></label><label class="f">中間休息<select id="l-b">'+opts(BUF,p.buf)+'</select></label><label class="f">分類<select id="l-g">'+catO(p.cat)+'</select></label></div>'
+  +'<div id="l-v" role="status"></div><div class="act">'+(isNew?'':'<button type="button" class="x" id="l-del">刪除</button>')+'<i></i><button type="button" data-x>取消</button><button class="p">排進行事曆</button></div></form>',()=>{
+    const V=i=>$('#l-'+i).value,U=$('#l-u');
+    const read=raw=>({...p,title:V('t').trim(),from:V('f'),due:V('d')+'T23:59',days:$$('[name=ld]:checked').map(e=>+e.value),cap:Math.round((+V('c')||1)*60),chunk:+V('k'),buf:+V('b'),cat:+V('g'),win:V('w'),units:[...U.children].map(e=>({id:e.dataset.u,t:e.querySelector('[name=ut]').value.trim(),per:+e.querySelector('[name=up]').value})).filter(u=>raw||u.t)});
+    const bad=x=>{if(!x.units.length)return'先填至少一個科目。';if(!x.days.length)return'至少選一天複習。';if(x.due.slice(0,10)<x.from)return'結束日期不能早於開始日期。';if(x.cap<x.chunk)return'每天的時數比複習一次的時間還短。';const o=x.units.find(u=>u.per>x.days.length);return o?'「'+o.t+'」每週 '+o.per+' 次，但一週只選了 '+x.days.length+' 天。同一科一天只排一次。':''};
+    const pv=()=>{if(!$('#fl')||!V('f')||!V('d'))return;const x=read(),b=bad(x);if(b)return void($('#l-v').innerHTML='<p class="hot">'+H(b)+'</p>');const q=planSubs(x),by={};for(const y of q.placed)(by[key(y.s)]??=[]).push(y);const ks=Object.keys(by);
+      $('#l-v').innerHTML='<h3>'+(ks.length?'共排 '+q.placed.length+' 次，分在 '+ks.length+' 天':'找不到空檔')+'</h3>'+(q.miss?'<p class="hot">有 '+Math.round(q.miss/x.chunk)+' 次排不進去。可以提高每天時數、縮短每次時間，或時段改成「有空就排」。</p>':'')+'<p class="mut">'+ks.slice(0,7).map(k=>md(D(k))+'　'+by[k].map(y=>'<span class="num">'+hm(y.s)+'</span> '+H(y.u.t)).join('、')).join('<br>')+(ks.length>7?'<br>之後照這樣輪流':'')+'</p>'};
+    let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(pv,250)};$('#fl').oninput=later;pv();
+    $('#l-a').onclick=()=>{U.insertAdjacentHTML('beforeend',ur(nu()));U.lastChild.querySelector('input').focus()};
+    $('#l-x').onchange=e=>{const v=SP[e.target.value];if(!v)return;const old=read().units;U.innerHTML=v[1].map(([t,n])=>ur(old.find(u=>u.t===t)||nu(t,n))).join('');e.target.value='';later()};
+    U.onclick=e=>{if(e.target.closest('[data-rm]')){e.target.closest('.ur').remove();later()}};
+    $('#fl').onsubmit=e=>{e.preventDefault();const x=read(),b=bad(x);if(!x.title||b)return toast(b||'請填名稱');const[ch,q]=studyChanges(x);if(commit(ch,'已排入 '+q.placed.length+' 次複習'+(q.miss?'，有 '+Math.round(q.miss/x.chunk)+' 次沒有空檔':''))){dlg.close();setV('plans')}};
+    if(!isNew)$('#l-del').onclick=()=>{const ch={[p.id]:null};for(const b of blocksOf(p.id))ch[b.id]=null;dlg.close();commit(ch,'已刪除「'+p.title+'」與它的行程')};
+    draftFn=()=>({p:read(true),n:isNew})})}
+/* ---------- 段考範圍 ---------- */
+const SUBJ=['國文','英文','數學','物理','化學','生物','地科','地球科學','歷史','地理','公民','自然','社會','程式','資訊'];
+const cnN=t=>{const d='一二三四五六七八九',i=t.indexOf('十');return i<0?d.indexOf(t)+1:(i?d.indexOf(t[0])+1:1)*10+(t[i+1]?d.indexOf(t[i+1])+1:0)};
+function spread(x){const y=x.replace(/([第到至~～-])([一二三四五六七八九十]{1,3})(?=[課章回節單到至~～-]|$)/g,(_,a,b)=>a+cnN(b)).replace(/\s*([~～–—-])\s*/g,'$1').trim();
+  let m=/^(.*?)(\d+)-(\d+)[~～–—到至](\d+)-(\d+)$/.exec(y);if(m){const[,q,a,b,c,d]=m;return a===c&&+d>+b&&d-b<=20?Array.from({length:d-b+1},(_,i)=>q+a+'-'+(+b+i)):[y]}
+  m=/^(.*?)(\d+)\s*(課|章|單元|回|節)?([-~～–—到至])(.*?)(\d+)\s*(課|章|單元|回|節)?$/.exec(y);if(!m)return[y];
+  const[,q,a,s1,sep,q2,b,s2]=m,sf=s2||s1||'';if((q2&&!q.endsWith(q2))||(sep==='-'&&!q&&!sf)||/(p\.?|頁)\s*$/i.test(q)||+b<=+a||b-a>20)return[y];return Array.from({length:b-a+1},(_,i)=>q+(+a+i)+sf)}
+function parseExam(txt){const out=new Map();for(const l0 of txt.split(/\r?\n/)){const l=l0.trim();if(!l)continue;const k=[...SUBJ].sort((a,b)=>b.length-a.length).find(x=>l.startsWith(x)),m=k?[0,k,l.slice(k.length)]:/^([^\s:：]+)[\s:：]*(.*)$/.exec(l);if(!m)continue;const n=m[1].slice(0,30),rest=m[2].replace(/^[\s:：]+/,'');
+    const parts=rest.split(/[、,，;；+＋]+/).flatMap(x=>{x=x.replace(/\s*([~～–—-])\s*/g,'$1').trim();const w=x.split(/\s+/);return w.length>1&&/\d/.test(w[0])&&!/^(B\d+|.*冊)$/i.test(w[0])?w:[x]}).filter(Boolean).flatMap(spread);
+    const a=out.get(n)||[];for(const q of parts)if(!a.includes(q))a.push(q.slice(0,80));out.set(n,a)}
+  return[...out].map(([s,items])=>({s,items:items.length?items:['']}))}
+function editExam(p,isNew=!p){p=p||{k:'l',exam:true,id:'l'+uid(),title:'段考',from:key(new Date()),due:key(addD(new Date(),13))+'T23:59',days:[0,1,2,3,4,5,6],wk:['19:00','22:00'],we:['09:00','21:00'],cap:120,capE:300,chunk:60,buf:10,cat:0,rev:false,fin:2,mode:'even',txt:'',sm:{},units:[]};const sm={...p.sm};
+  open('<form id="fl"><h2>'+(isNew?'輸入段考範圍':'編輯段考範圍')+'</h2><div class="g2"><label class="f">名稱<input id="x-t" required maxlength="60" value="'+H(p.title)+'"></label><label class="f">從哪天開始讀<input id="x-f" type="date" required value="'+p.from+'"></label><label class="f">考試第一天<input id="x-d" type="date" required value="'+key(addD(D(p.due.slice(0,10)),1))+'"></label></div>'
+  +'<label class="f">考試範圍（一行一科，科目寫前面）<textarea id="x-x" rows="7" placeholder="國文 L1-L4、古文三篇&#10;英文 U1~U3&#10;數學 1-1~1-4、2-1&#10;歷史 第1課到第5課">'+H(p.txt)+'</textarea></label><div class="ck">'+SUBJ.filter(x=>!['地球科學','自然','社會','程式','資訊'].includes(x)).map(x=>'<button type="button" data-sj="'+x+'">＋'+x+'</button>').join('')+'</div><div id="x-s"></div>'
+  +'<div class="g2"><label class="f">平日從<input id="x-a" type="time" required value="'+p.wk[0]+'"></label><label class="f">到<input id="x-b" type="time" required value="'+p.wk[1]+'"></label><label class="f">平日最多幾小時<input id="x-c" type="number" min="0.5" max="12" step="0.5" required value="'+p.cap/60+'"></label></div><div class="g2"><label class="f">週末從<input id="x-e" type="time" required value="'+p.we[0]+'"></label><label class="f">到<input id="x-g" type="time" required value="'+p.we[1]+'"></label><label class="f">週末最多幾小時<input id="x-h" type="number" min="0.5" max="14" step="0.5" required value="'+p.capE/60+'"></label></div>'
+  +'<div class="g2"><label class="f">考前總複習<select id="x-n">'+opts([[0,'不留'],[1,'最後 1 天'],[2,'最後 2 天'],[3,'最後 3 天']],p.fin)+'</select></label><label class="f">每次最多讀<select id="x-k">'+opts([30,45,60,90].map(m=>[m,durT(m)]),p.chunk)+'</select></label></div><p class="mut">週末會自動空出 12:00–13:00 和 18:00–19:00 吃飯。</p>'
+  +'<div id="x-v" role="status"></div><div class="act">'+(isNew?'':'<button type="button" class="x" id="x-del">刪除</button>')+'<i></i><button type="button" data-x>取消</button><button class="p">直接排進行事曆</button></div></form>',()=>{
+    const V=i=>$('#x-'+i).value,T=$('#x-x');
+    const read=()=>{const L=parseExam(T.value),old=new Map(p.units.map(u=>[u.t,u.id])),all=[];for(const g of L)g.items.forEach((x,i)=>{const t=(g.s+' '+x).trim();all.push({o:(i+.5)/g.items.length,u:{id:old.get(t)||'u'+hash(t),t,s:g.s,mins:sm[g.s]||60}})});all.sort((a,b)=>a.o-b.o);
+      return{...p,title:V('t').trim(),from:V('f'),due:V('d')?key(addD(D(V('d')),-1))+'T23:59':'',wk:[V('a'),V('b')],we:[V('e'),V('g')],cap:Math.round((+V('c')||1)*60),capE:Math.round((+V('h')||1)*60),chunk:+V('k'),fin:+V('n'),txt:T.value,sm:{...sm},units:all.map(x=>x.u)}};
+    const bad=x=>!x.units.length?'先打上考試範圍，下面就會列出拆好的項目。':!x.from||!x.due?'請填日期。':x.due.slice(0,10)<x.from?'考試日期要晚於開始讀的日期。':x.wk[0]>=x.wk[1]||x.we[0]>=x.we[1]?'結束時間要晚於開始時間。':Math.min(x.cap,x.capE)<30?'每天至少要 30 分鐘。':'';
+    const subs=()=>{$('#x-s').innerHTML=parseExam(T.value).map((g,i)=>'<div class="opt"><div><b>'+H(g.s)+'</b>　<span class="mut">'+g.items.length+' 項：'+H(g.items.map(x=>x||'全部範圍').join('、'))+'</span></div><select data-sm="'+H(g.s)+'" id="x-m'+i+'" aria-label="'+H(g.s)+'每項多久" style="width:172px;flex:none">'+opts([20,30,45,60,90,120,180].map(m=>[m,'每項 '+durT(m)]),sm[g.s]||60)+'</select></div>').join('')};
+    const pv=()=>{if(!$('#fl')||!$('#x-v'))return;const x=read(),b=bad(x);if(b)return void($('#x-v').innerHTML='<p class="mut">'+b+'</p>');const q=planStudy(x),L=q.placed.filter(y=>!y.rv),by={};for(const y of q.placed)(by[key(y.s)]??=[]).push(y);const ks=Object.keys(by);
+      $('#x-v').innerHTML='<h3>'+(L.length?'共 '+x.units.length+' 項，'+durT(x.units.reduce((n,u)=>n+u.mins,0))+(q.miss?'，目前只排得下一部分':'，'+md(L.at(-1).s)+' 讀完'):q.miss?'目前排不進去':'沒有要排的時間')+'</h3>'+(q.miss?'<p class="hot">還有 '+durT(q.miss)+'排不進去。可以縮短每項時間、提高每天時數，或早點開始。</p>':'')+(q.skipRv?'<p class="mut">有 '+q.skipRv+' 科的總複習找不到空檔。</p>':'')+'<p class="mut">'+ks.slice(0,10).map(k=>md(D(k))+'　'+by[k].map(y=>'<span class="num">'+hm(y.s)+'</span> '+H(y.u.t)).join('、')).join('<br>')+(ks.length>10?'<br>還有 '+(ks.length-10)+' 天':'')+'</p>'};
+    let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(pv,300)};
+    $('#fl').oninput=e=>{if(e.target===T)subs();if(e.target.dataset.sm)sm[e.target.dataset.sm]=+e.target.value;later()};subs();pv();
+    $('#fl').onclick=e=>{const b=e.target.closest('[data-sj]');if(!b)return;const v=T.value.replace(/\s+$/,'');T.value=(v?v+'\n':'')+b.dataset.sj+' ';T.focus();T.setSelectionRange(T.value.length,T.value.length);T.scrollTop=1e4;subs();later()};
+    $('#fl').onsubmit=e=>{e.preventDefault();const x=read(),b=bad(x);if(!x.title||b)return toast(b||'請填名稱');const[ch,q]=studyChanges(x);if(commit(ch,'已排入「'+x.title+'」，共 '+q.placed.length+' 次'+(q.miss?'，還有 '+durT(q.miss)+'排不進去':''))){dlg.close();setV('plans')}};
+    if(!isNew)$('#x-del').onclick=()=>{const ch={[p.id]:null};for(const b of blocksOf(p.id))ch[b.id]=null;dlg.close();commit(ch,'已刪除「'+p.title+'」與它的行程')};
+    draftFn=()=>{const x=read();return{p:x.due?x:{...x,due:p.due},n:isNew}}})}
+function editPlan(p,isNew=!p){if(p?.sub)return editSub(p,isNew);if(p?.exam)return editExam(p,isNew);const st=S();p=p||{k:'l',id:'l'+uid(),title:'',from:key(new Date()),due:key(addD(new Date(),30))+'T23:59',days:st.days,cap:120,chunk:60,buf:st.buf,cat:0,rev:true,mode:'even',units:[]};
+  const ur=u=>'<div class="ur" data-u="'+H(u.id)+'"><input name="ut" aria-label="單元名稱" maxlength="100" placeholder="單元名稱" value="'+H(u.t)+'"><input name="um" aria-label="時數" type="number" min="0.25" max="200" step="0.25" value="'+(u.mins/60)+'"><button type="button" data-up aria-label="往上移">↑</button><button type="button" data-rm class="x" aria-label="移除單元">×</button></div>',nu=(t='',h=2)=>({id:'u'+uid(),t,mins:h*60});
+  open('<form id="fl"><h2>'+(isNew?'新增學習計畫':'編輯學習計畫')+'</h2><label class="f">計畫名稱<input id="l-t" required maxlength="100" placeholder="例如：C++ 基礎" value="'+H(p.title)+'"></label><div class="g2"><label class="f">開始<input id="l-f" type="date" required value="'+p.from+'"></label><label class="f">目標日期<input id="l-d" type="date" required value="'+p.due.slice(0,10)+'"></label></div>'
+  +'<fieldset><legend>單元與時數（依順序學；可一次貼上多行）</legend><div id="l-u" style="margin-top:6px">'+(p.units.length?p.units:[nu(),nu(),nu()]).map(ur).join('')+'</div><div class="ck"><button type="button" id="l-a">加一個單元</button><select id="l-x" aria-label="帶入單元範例" style="width:auto">'+opts([['','帶入單元範例…'],...Object.entries(UP).map(([k,v])=>[k,v[0]])],'')+'</select></div></fieldset>'
+  +'<fieldset><legend>哪幾天讀書</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="ld" id="l-d'+i+'" value="'+i+'" '+(p.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset>'
+  +'<div class="g2"><label class="f">每天最多幾小時<input id="l-c" type="number" min="0.5" max="14" step="0.5" required value="'+p.cap/60+'"></label><label class="f">每次讀多久<select id="l-k">'+opts([25,30,45,60,90,120].map(m=>[m,durT(m)]),p.chunk)+'</select></label><label class="f">休息緩衝<select id="l-b">'+opts(BUF,p.buf)+'</select></label><label class="f">分類<select id="l-g">'+catO(p.cat)+'</select></label><label class="f">怎麼排<select id="l-m">'+opts([['even','平均分散'],['asap','盡早讀完']],p.mode)+'</select></label></div>'
+  +'<div class="ck"><label><input type="checkbox" id="l-r" '+(p.rev?'checked':'')+'>讀完後第 1、3、7 天各複習 20 分鐘</label></div><div id="l-v" role="status"></div><div class="act">'+(isNew?'':'<button type="button" class="x" id="l-del">刪除</button>')+'<i></i><button type="button" data-x>取消</button><button class="p">排進行事曆</button></div></form>',()=>{
+    const V=i=>$('#l-'+i).value,U=$('#l-u');
+    const read=raw=>({...p,title:V('t').trim(),from:V('f'),due:V('d')+'T23:59',days:$$('[name=ld]:checked').map(e=>+e.value),cap:Math.round((+V('c')||1)*60),chunk:+V('k'),buf:+V('b'),cat:+V('g'),mode:V('m'),rev:$('#l-r').checked,units:[...U.children].map(e=>({id:e.dataset.u,t:e.querySelector('[name=ut]').value.trim(),mins:Math.max(15,Math.round((+e.querySelector('[name=um]').value||1)*60))})).filter(u=>raw||u.t)});
+    const bad=x=>!x.units.length?'先填至少一個單元。':!x.days.length?'至少選一天讀書。':x.due.slice(0,10)<x.from?'目標日期不能早於開始日期。':x.cap<Math.min(x.chunk,Math.max(...x.units.map(u=>u.mins)))?'每天的時數比每次讀的時間還短。':'';
+    const pv=()=>{if(!$('#fl')||!V('f')||!V('d'))return;const x=read(),b=bad(x);if(b)return void($('#l-v').innerHTML='<p class="mut">'+b+'</p>');const q=planStudy(x),L=q.placed.filter(y=>!y.rv),n=q.placed.length-L.length;
+      $('#l-v').innerHTML='<h3>'+(L.length?'會排 '+L.length+' 次學習'+(n?'和 '+n+' 次複習':'')+'，'+md(L.at(-1).s)+' 讀完':'沒有要排的學習時間')+'</h3>'+(q.miss?'<p class="hot">還有 '+durT(q.miss)+'排不進去。可以延後目標日期、增加讀書天數，或提高每天時數。</p>':'')+(q.skipRv?'<p class="mut">有 '+q.skipRv+' 次複習找不到空檔，會略過。</p>':'')+'<p class="num mut">'+q.placed.slice(0,6).map(y=>md(y.s)+' '+hm(y.s)+'–'+hm(y.e)+'　'+(y.rv?'複習：':'')+H(y.u.t)).join('<br>')+(q.placed.length>6?'<br>還有 '+(q.placed.length-6)+' 次':'')+'</p>'};
+    let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(pv,250)};$('#fl').oninput=later;pv();
+    $('#l-a').onclick=()=>{U.insertAdjacentHTML('beforeend',ur(nu()));U.lastChild.querySelector('input').focus()};
+    $('#l-x').onchange=e=>{const v=UP[e.target.value];if(!v)return;for(const c of [...U.children])if(!c.querySelector('[name=ut]').value.trim())c.remove();U.insertAdjacentHTML('beforeend',v[1].map(([t,h])=>ur(nu(t,h))).join(''));if(!V('t'))$('#l-t').value=v[0];e.target.value='';later()};
+    U.onclick=e=>{const c=e.target.closest('.ur');if(e.target.closest('[data-rm]')){c.remove();later()}else if(e.target.closest('[data-up]')&&c.previousElementSibling){c.previousElementSibling.before(c);later()}};
+    U.addEventListener('paste',e=>{if(e.target.name!=='ut')return;const l=(e.clipboardData?.getData('text')||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(l.length<2)return;e.preventDefault();const c=e.target.closest('.ur');c.insertAdjacentHTML('afterend',l.map(t=>ur(nu(t.slice(0,100)))).join(''));if(!e.target.value.trim())c.remove();later()});
+    $('#fl').onkeydown=e=>{if(e.key==='Enter'&&e.target.name==='ut'&&!e.isComposing){e.preventDefault();const c=e.target.closest('.ur');c.insertAdjacentHTML('afterend',ur(nu()));c.nextElementSibling.querySelector('input').focus()}};
+    $('#fl').onsubmit=e=>{e.preventDefault();const x=read(),b=bad(x);if(!x.title||b)return toast(b||'請填計畫名稱');const[ch,q]=studyChanges(x);if(commit(ch,'已排入「'+x.title+'」，共 '+q.placed.length+' 次'+(q.miss?'，還有 '+durT(q.miss)+'沒有空檔':''))){dlg.close();setV('plans')}};
+    if(!isNew)$('#l-del').onclick=()=>{const ch={[p.id]:null};for(const b of blocksOf(p.id))ch[b.id]=null;dlg.close();commit(ch,'已刪除「'+p.title+'」與它的行程')};
+    draftFn=()=>({p:read(true),n:isNew})})}
+/* ---------- 排一整天 ---------- */
+const hmin=t=>{const[a,b]=t.split(':');return +a*60+ +b},mhm=m=>{m=((m%1440)+1440)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
+function parseDay(txt,from){let at=from;const out=[];const L=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(l=>{const m=/^(\d{1,2})[:：](\d{2})(?:\s*[-–—~～到至]\s*(\d{1,2})[:：](\d{2}))?[\s,，、:：]*(.*)$/.exec(l);return m&&+m[1]<25&&+m[2]<60&&(!m[3]||(+m[3]<25&&+m[4]<60))?{s:(+m[1]*60+ +m[2])%1440,e:m[3]?+m[3]*60+ +m[4]:null,t:m[5]}:{s:null,e:null,t:l}});
+  L.forEach((x,i)=>{const s=x.s??at,n=L[i+1]?.s,e=x.e??(n!=null&&n>s?Math.min(n,s+60):s+60);out.push({id:'',s:mhm(s),e:mhm(e),t:x.t.slice(0,200),c:0});at=e%1440});return out}
+// 依科目輪流排滿一天；busy 是已被占用的 [開始,結束]（分鐘）
+function fillDay(subs,from,to,len,rest,busy){const out=[],w=subs.map(x=>({...x,c:0})),sum=w.reduce((n,x)=>n+x.n,0),min=Math.min(20,len);busy=[...busy].sort((a,b)=>a[0]-b[0]);
+  const nxt=()=>{for(const x of w)x.c+=x.n;const last=out.at(-1)?.t;let b=null;for(const x of w)if((!b||x.c>b.c)&&(w.length===1||x.t!==last))b=x;b.c-=sum;return b.t};
+  let t=from;while(t+min<=to){const h=busy.find(b=>b[1]>t&&b[0]<t+len),end=Math.min(t+len,to,h?h[0]:1/0);if(end-t<min){if(!h)break;t=Math.max(t+1,h[1]);continue}
+    out.push({s:t,e:end,t:nxt()});t=end+rest}
+  return out}
+const subsOf=v=>{const m=new Map();for(const x of v.split(/[、,，;；\n]+/)){const q=/^(.*?)(?:\s*[x×*＊]\s*(\d))?$/i.exec(x.trim());if(q&&q[1])m.set(q[1],Math.max(1,+q[2]||1))}return[...m].map(([t,n])=>({t:t.slice(0,100),n}))};
+const DP={v:'',l:50,b:10,lu:true,di:true};try{Object.assign(DP,JSON.parse(localStorage.getItem('planner-day')||'{}'))}catch{}
+function dayEd(day=cur,rows){day=d0(day);const L=expand(day,addD(day,1)).filter(o=>o.k===key(day)),own=L.filter(o=>!o.it.rep&&!o.it.all),fix=L.filter(o=>o.it.rep||o.it.all);
+  const mine=own.map(o=>({id:o.it.id,s:hm(o.s),e:hm(o.e),t:o.it.title,c:o.it.cat}));
+  const now=new Date(),f0=key(day)===key(now)?mhm(Math.min(1410,Math.max(hmin(S().ws),Math.ceil((now-d0(now))/MIN/15)*15))):S().ws;
+  const un=all('l').flatMap(p=>p.units.filter(u=>p.sub||unitMin(p,u)<u.mins).slice(0,p.sub?8:3).map(u=>u.t)),chips=[...new Set(['國文','英文','數學','物理','化學','生物','地科','歷史','地理','公民','自然','社會','程式',...un.slice(0,8)])];
+  if(!rows){rows=mine.length?mine:[{id:'',s:f0,e:mhm(hmin(f0)+60),t:'',c:0}]}
+  const yr=x=>'<div class="yr" data-id="'+H(x.id)+'"'+(x.a?' data-auto="1"':'')+'><input type="time" name="ys" aria-label="開始" value="'+x.s+'"><input type="time" name="ye" aria-label="結束" value="'+x.e+'"><input name="yt" aria-label="要做什麼" maxlength="200" placeholder="要做什麼" value="'+H(x.t)+'"><select name="yc" aria-label="分類">'+catO(x.c)+'</select><button type="button" class="x" data-rm aria-label="移除這一列">×</button></div>';
+  open('<form id="fy"><h2>排整天讀書</h2><label class="f">日期<input type="date" id="y-d" required value="'+key(day)+'"></label>'
+  +'<div class="au"><label class="f">要讀哪些學科<input id="y-q" autocomplete="off" placeholder="例如：數學×2、英文、物理" value="'+H(DP.v)+'"></label><div class="ck">'+chips.map(t=>'<button type="button" data-q="'+H(t)+'">＋'+H(t)+'</button>').join('')+'</div><p class="mut">點學科就會加入，再點一次變成「×2」，排的次數也會變兩倍。也可以自己打，用頓號分開，例如「數學 三角函數」。</p>'
+  +'<div class="g2"><label class="f">從<input type="time" id="y-f" value="'+f0+'"></label><label class="f">到<input type="time" id="y-t" value="'+S().we+'"></label><label class="f">每次讀<select id="y-l">'+opts([25,30,40,45,50,60,90].map(m=>[m,durT(m)]),DP.l)+'</select></label><label class="f">中間休息<select id="y-b">'+opts([5,10,15,20,30].map(m=>[m,durT(m)]),DP.b)+'</select></label></div>'
+  +'<div class="ck"><label><input type="checkbox" id="y-lu" '+(DP.lu?'checked':'')+'>留午餐 12:00–13:00</label><label><input type="checkbox" id="y-di" '+(DP.di?'checked':'')+'>留晚餐 18:00–19:00</label></div><div><button type="button" class="p" id="y-g">自動排好這一天</button></div></div>'
+  +(fix.length?'<div><h3>這天固定的行程（會避開）</h3>'+fix.map(o=>'<p class="mut"><i class="dot" style="background:'+cc(o.it.cat)+'"></i><span class="num">'+(o.it.all?'整天':hm(o.s)+'–'+hm(o.e))+'</span>　'+H(o.it.title)+'</p>').join('')+'</div>':'')
+  +'<div><h3 style="margin-bottom:6px">這一天的安排</h3><div id="y-u">'+rows.map(yr).join('')+'</div><button type="button" id="y-a">加一列</button> <span class="mut">在內容欄按 Enter 會接著加下一列</span></div>'
+  +'<details><summary style="cursor:pointer;min-height:32px">用打字或貼上，一次輸入很多行</summary><label class="f">每行一項，時間寫在前面<textarea id="y-x" rows="6" placeholder="07:00 起床吃早餐&#10;08:00-12:00 上課&#10;12:00 午餐&#10;19:00-20:30 寫 C++ 題目"></textarea></label><button type="button" id="y-p" style="margin-top:8px">帶入上面的表</button></details>'
+  +'<div id="y-v" role="status"></div><div class="act"><button type="button" id="y-s">依時間排序</button><i></i><button type="button" data-x>取消</button><button class="p">儲存這一天</button></div></form>',()=>{
+    const U=$('#y-u'),q=(e,n)=>e.querySelector('[name='+n+']').value,read=()=>[...U.children].map(e=>({id:e.dataset.id,a:e.dataset.auto?1:0,s:q(e,'ys'),e:q(e,'ye'),t:q(e,'yt').trim(),c:+q(e,'yc'),el:e})),len=x=>{const n=hmin(x.e)-hmin(x.s);return n>0?n:n+1440};
+    const add=after=>{const l=read(),p=(after&&l.find(x=>x.el===after))||l.at(-1),s=p?.e||S().ws,h=yr({id:'',s,e:mhm(hmin(s)+60),t:'',c:p?.c||0});if(after)after.insertAdjacentHTML('afterend',h);else U.insertAdjacentHTML('beforeend',h);(after?after.nextElementSibling:U.lastElementChild).querySelector('[name=yt]').focus();chk()};
+    const chk=()=>{const l=read(),v=l.filter(x=>x.t&&x.s&&x.e),z=[...v.map(x=>({a:hmin(x.s),b:hmin(x.s)+len(x),x})),...fix.filter(o=>!o.it.all).map(o=>({a:hmin(hm(o.s)),b:hmin(hm(o.s))+o.it.dur}))].sort((a,b)=>a.a-b.a);let n=0;l.forEach(x=>x.el.classList.remove('bad'));
+      for(let i=0;i<z.length;i++)for(let j=i+1;j<z.length&&z[j].a<z[i].b;j++){n++;z[i].x?.el.classList.add('bad');z[j].x?.el.classList.add('bad')}
+      $('#y-v').innerHTML='<p>共 '+v.length+' 項，'+durT(v.reduce((m,x)=>m+len(x),0))+(n?'。<span class="hot">有 '+n+' 處時間重疊</span>':'')+'</p>'};
+    const pref=()=>{Object.assign(DP,{v:$('#y-q').value,l:+$('#y-l').value,b:+$('#y-b').value,lu:$('#y-lu').checked,di:$('#y-di').checked});try{localStorage.setItem('planner-day',JSON.stringify(DP))}catch{}};
+    $('.au').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=$('#y-q'),l=subsOf(q.value);const o=l.find(x=>x.t===b.dataset.q);if(o)o.n=o.n%3+1;else l.push({t:b.dataset.q,n:1});q.value=l.map(x=>x.t+(x.n>1?'×'+x.n:'')).join('、');pref()};
+    $('#y-q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!e.isComposing)$('#y-g').click()}};
+    $('#y-g').onclick=()=>{pref();const l=subsOf(DP.v),f=$('#y-f').value,t=$('#y-t').value;if(!l.length){$('#y-q').focus();return toast('先選要讀的學科')}if(!f||!t||f>=t)return toast('結束時間要晚於開始時間');
+      for(const x of read())if(x.a||(!x.id&&!x.t))x.el.remove();const keep=read().filter(x=>x.s&&x.e),busy=[...keep.map(x=>[hmin(x.s),hmin(x.s)+len(x)]),...fix.filter(o=>!o.it.all).map(o=>[hmin(hm(o.s)),hmin(hm(o.s))+o.it.dur])],F=hmin(f),T=hmin(t),meal=[];
+      for(const[on,a,n]of[[DP.lu,720,'午餐'],[DP.di,1080,'晚餐']])if(on&&a>=F&&a+60<=T&&!busy.some(b=>b[0]<a+60&&b[1]>a)&&!keep.some(x=>x.t.includes(n))){meal.push({s:a,e:a+60,t:n,c:4});busy.push([a,a+60])}
+      const out=fillDay(l,F,T,DP.l,DP.b,busy);if(!out.length)toast('這段時間已經排滿了');
+      U.insertAdjacentHTML('beforeend',[...out,...meal].map(x=>yr({id:'',a:1,s:mhm(x.s),e:mhm(x.e),t:x.t,c:x.c||0})).join(''));sort();chk();if(out.length)$('#y-v').insertAdjacentHTML('beforeend','<p class="mut">讀書 '+durT(out.reduce((n,x)=>n+x.e-x.s,0))+'：'+l.map(q=>H(q.t)+' '+out.filter(x=>x.t===q.t).length+' 次').join('、')+'</p>');U.firstElementChild?.scrollIntoView({block:'center'})};
+    $('#fy').oninput=e=>{if(e.target.closest('.au'))return pref();const w=e.target.closest('.yr');if(w)delete w.dataset.auto;chk()};chk();$('#y-a').onclick=()=>add();
+    U.onclick=e=>{if(e.target.closest('[data-rm]')){e.target.closest('.yr').remove();chk()}};
+    U.onkeydown=e=>{if(e.key==='Enter'&&e.target.name==='yt'&&!e.isComposing){e.preventDefault();add(e.target.closest('.yr'))}};
+    const sort=()=>U.append(...read().sort((a,b)=>a.s<b.s?-1:1).map(x=>x.el));$('#y-s').onclick=sort;
+    $('#y-p').onclick=()=>{const l=read(),f=l.filter(x=>x.t),n=parseDay($('#y-x').value,f.length?hmin(f.at(-1).e):hmin(S().ws));if(!n.length)return toast('請先輸入至少一行');for(const x of l)if(!x.t&&!x.id)x.el.remove();U.insertAdjacentHTML('beforeend',n.map(yr).join(''));$('#y-x').value='';sort();chk();U.parentNode.scrollIntoView({block:'nearest'})};
+    $('#y-d').onchange=e=>{const v=e.target.value;if(!v||v<'1900')return;const keep=read().filter(x=>!x.id&&x.t).map(({el,...x})=>x),d=D(v),has=expand(d,addD(d,1)).filter(o=>o.k===v&&!o.it.rep&&!o.it.all).map(o=>({id:o.it.id,s:hm(o.s),e:hm(o.e),t:o.it.title,c:o.it.cat}));const all=[...has,...keep].sort((a,b)=>a.s<b.s?-1:1);dayEd(d,all.length?all:null)};
+    $('#fy').onsubmit=e=>{e.preventDefault();if($('#y-d').value!==key(day))return toast('請確認日期');const l=read().filter(x=>x.t||x.id),bad=l.find(x=>!x.t||!x.s||!x.e);if(bad){bad.el.querySelector(!bad.t?'[name=yt]':!bad.s?'[name=ys]':'[name=ye]').focus();return toast(bad.t?'「'+bad.t+'」還沒填時間':'有一列還沒填內容')}
+      const ch={},left=new Set(l.map(x=>x.id));let n=0;for(const m of mine)if(!left.has(m.id)){ch[m.id]=null;n++}
+      for(const x of l){const o=mine.find(m=>m.id===x.id);if(o){if(o.s===x.s&&o.e===x.e&&o.t===x.t&&+o.c===x.c)continue;const old=items.get(x.id);if(!old)continue;ch[x.id]={...clean(old),title:x.t,cat:x.c};if(o.s!==x.s||o.e!==x.e){ch[x.id].start=key(day)+'T'+x.s;ch[x.id].dur=len(x)}}
+        else{const id='e'+uid();ch[id]={k:'e',id,title:x.t,start:key(day)+'T'+x.s,dur:len(x),all:false,cat:x.c,buf:0,rem:[10],note:'',ex:[],done:{},rep:null}}n++}
+      if(!n){dlg.close();return toast('沒有變更')}
+      if(commit(ch,'已儲存 '+md(day)+'，'+n+' 項變更')){dlg.close();if(!['day','week','month'].includes(view)||day<range()[0]||day>=range()[1])setV('day',day)}};
+    draftFn=()=>({d:key(day),r:read().map(({el,...x})=>x)})})}
+function jump(m=new Date(cur.getFullYear(),cur.getMonth(),1)){const a=mon(m),L=expand(a,addD(a,42)),h=new Set();for(const o of L)for(let d=d0(o.s);d<o.e;d=addD(d,1))h.add(key(d));
+  open('<div class="in" id="fj"><h2>跳到日期</h2><input id="j-d" type="date" aria-label="輸入日期" value="'+key(cur)+'"><div class="ck" style="justify-content:space-between;align-items:center"><button data-jm="-12" aria-label="上一年">«</button><button data-jm="-1" aria-label="上個月">‹</button><b class="num" style="flex:1;text-align:center" aria-live="polite">'+m.getFullYear()+' 年 '+(m.getMonth()+1)+' 月</b><button data-jm="1" aria-label="下個月">›</button><button data-jm="12" aria-label="下一年">»</button></div><div class="cal">'+['一','二','三','四','五','六','日'].map(x=>'<span>'+x+'</span>').join('')+Array.from({length:42},(_,i)=>{const d=addD(a,i),k=key(d);return '<button class="num'+(d.getMonth()!==m.getMonth()?' o':'')+(k===key(new Date())?' t':'')+(k===key(cur)?' c':'')+(h.has(k)?' h':'')+'" data-j="'+k+'" aria-label="'+md(d)+(h.has(k)?'，有行程':'')+'">'+d.getDate()+'</button>'}).join('')+'</div><div class="act"><button data-j="'+key(new Date())+'">回到今天</button><i></i><button data-x>關閉</button></div></div>',()=>{
+    const to=d=>{cur=d;scrolled=false;dlg.close();render()};
+    $('#fj').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.j)to(D(b.dataset.j));if(b.dataset.jm){const n=+b.dataset.jm;jump(new Date(m.getFullYear(),m.getMonth()+n,1));$('[data-jm="'+n+'"]').focus()}};
+    $('#j-d').onkeydown=e=>{if(e.key==='Enter'&&e.target.value)to(D(e.target.value))};
+    $('#j-d').onchange=e=>{const v=e.target.value;if(!v||v<'1900')return;const d=D(v);if(d.getFullYear()>2200)return;cur=d;scrolled=false;render();const f=document.activeElement===e.target;jump();if(f)$('#j-d').focus()}})}
+function finder(){open('<div class="in" id="ff"><h2>找空檔</h2><div class="g2"><label class="f">需要多久<select id="f-m">'+opts([15,30,45,60,90,120,180,240].map(m=>[m,durT(m)]),60)+'</select></label><label class="f">範圍<select id="f-d">'+opts([[1,'今天'],[3,'三天內'],[7,'一週內'],[14,'兩週內'],[30,'一個月內']],7)+'</select></label><label class="f">時段<select id="f-w">'+opts([['any','都可以'],['am','上午'],['pm','下午'],['ev','晚上']],'any')+'</select></label></div><div id="f-o"></div><div class="act"><i></i><button data-x>關閉</button></div></div>',()=>{
+  let c=[];const go=()=>{const m=+$('#f-m').value;c=suggest(m,+$('#f-d').value,$('#f-w').value,S().buf);
+    $('#f-o').innerHTML=c.length?c.map((x,i)=>'<div class="opt"><div><b class="num">'+md(x.s)+' '+hm(x.s)+'–'+hm(x.e)+'</b>'+(i?'':'　<span class="hot">最推薦</span>')+'<br><span class="mut">'+x.why.join('、')+'</span></div><button data-i="'+i+'" '+(i?'':'class="p"')+'>選這段</button></div>').join(''):'<p>找不到符合的空檔。試試縮短時間、放寬範圍，或在設定調整可排時段。</p>'};
+  $('#ff').onchange=go;$('#f-o').onclick=e=>{const b=e.target.closest('[data-i]');if(b)newEv(c[b.dataset.i].s,+$('#f-m').value)};go()})}
+const TPL=[{id:'b1',name:'放學讀書日',items:[['晚餐與休息','18:00',60,4],['複習今天的課','19:00',50,0],['寫作業','20:00',60,0],['預習明天','21:10',40,0]]},{id:'b2',name:'假日衝刺日',items:[['數學','09:00',90,0],['英文','10:45',60,0],['午餐','12:00',60,4],['程式練習','13:30',90,0],['運動','16:00',60,3],['整理錯題','19:30',60,0]]},{id:'b3',name:'專注工作日',items:[['深度工作','09:00',120,1],['處理訊息','11:15',30,1],['午休','12:00',60,4],['會議時段','14:00',60,2],['收尾與明日規劃','17:00',30,1]]}].map(t=>({...t,items:t.items.map(([title,t,dur,cat])=>({title,t,dur,cat,off:0}))}));
+function tpls(){const mine=all('p');open('<div class="in" id="fp"><h2>排程範本</h2><label class="f">從哪一天開始套用<input id="p-d" type="date" value="'+key(cur<d0(new Date())&&view!=='day'?new Date():cur)+'"></label><div>'+[...mine,...TPL].map(t=>'<div class="opt"><div><b>'+H(t.name)+'</b><br><span class="mut">'+H(t.items.slice(0,4).map(i=>i.title).join('、'))+(t.items.length>4?'等 '+t.items.length+' 項':'')+'</span></div><div class="ck" style="flex:none">'+(t.k?'<button class="x" data-pd="'+t.id+'">刪除</button>':'')+'<button class="p" data-p="'+t.id+'">套用</button></div></div>').join('')+'</div>'
+  +'<h3>把現有行程存成範本</h3><div class="g2"><label class="f">範本名稱<input id="p-n" maxlength="60"></label><label class="f">範圍<select id="p-r">'+opts([[1,'上面選的那一天'],[7,'從那天起的一週']],1)+'</select></label></div><div class="act"><button id="p-s">存成範本</button><button data-demo="1">載入示範資料</button><i></i><button data-x>關閉</button></div></div>',()=>{
+  $('#fp').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.demo){dlg.close();setV('week',d0(new Date()));return demo()}const v=$('#p-d').value;if(!v&&!b.dataset.x)if(b.dataset.p||b.id==='p-s')return toast('請先選日期');
+    if(b.dataset.p){const t=[...all('p'),...TPL].find(x=>x.id===b.dataset.p),ch={},n=[];for(const i of t.items){const id='e'+uid();ch[id]={k:'e',id,title:i.title,start:key(addD(D(v),i.off))+'T'+i.t,dur:i.dur,all:!!i.all,cat:i.cat,buf:i.buf||0,rem:i.rem||[10],note:i.note||'',ex:[],done:{},rep:null};n.push(ch[id])}
+      const a=D(v),z=addD(a,8),c=conflicts(expand(a,z,[...all('e'),...n])).filter(x=>x.c===2&&(ch[x.a.it.id]||ch[x.b.it.id])).length;
+      if(commit(ch,'已套用「'+t.name+'」'+(c?'，有 '+c+' 處重疊':''))){cur=a;scrolled=false;dlg.close();render()}}
+    if(b.dataset.pd&&commit({[b.dataset.pd]:null},'已刪除範本'))tpls();
+    if(b.id==='p-s'){const nm=$('#p-n').value.trim();if(!nm)return toast('請先幫範本取名');const a=D(v),L=expand(a,addD(a,+$('#p-r').value)).filter(o=>o.s>=a);if(!L.length)return toast('這段期間沒有行程');const id='p'+uid();if(commit({[id]:{k:'p',id,name:nm,items:L.map(o=>({title:o.it.title,t:hm(o.s),dur:o.it.dur,all:!!o.it.all,cat:o.it.cat,off:dd(a,o.s),buf:o.it.buf||0,rem:o.it.rem||[],note:o.it.note||''}))}},'已存成範本「'+nm+'」'))tpls()}}})}
+function sett(){const s=S();open('<form id="fs"><h2>設定</h2><div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
+  $('#fs').onsubmit=e=>{e.preventDefault();const V=i=>$('#s-'+i).value,ds=$$('[name=sd]:checked').map(x=>+x.value);if(V('a')>=V('b'))return toast('結束時間要晚於開始時間');if(!ds.length)return toast('至少選一天');
+    if(commit({settings:{k:'s',ws:V('a'),we:V('b'),focus:V('f'),days:ds,cap:Math.round(V('c')*60),buf:+V('u'),cats:s.cats.map((_,i)=>V('g'+i).trim()||s.cats[i])}},'已更新設定'))dlg.close()}})}
+
+/* ---------- ICS ---------- */
+const IW=['SU','MO','TU','WE','TH','FR','SA'],ie=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1'),iu=s=>s.replace(/\\([nN,;\\])/g,(_,c)=>c==='n'||c==='N'?'\n':c);
+function toICS(list){const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',of=-new Date().getTimezoneOffset(),os=(of<0?'-':'+')+p2(Math.floor(Math.abs(of)/60))+p2(Math.abs(of)%60);
+  const c=s=>s.replace(/[-:]/g,''),dt=s=>c(s)+'00',st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Planner//ZH','CALSCALE:GREGORIAN','BEGIN:VTIMEZONE','TZID:'+tz,'BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:'+os,'TZOFFSETTO:'+os,'END:STANDARD','END:VTIMEZONE'];
+  for(const e of list){const s=D(e.start),T=(n,v)=>e.all?n+';VALUE=DATE:'+c(v.slice(0,10)):n+';TZID='+tz+':'+dt(v);
+    L.push('BEGIN:VEVENT','UID:'+(e.uid||e.id+'@planner'),'DTSTAMP:'+st,T('DTSTART',e.start),T('DTEND',ls(e.all?addD(s,e.dur/1440):addM(s,e.dur))),'SUMMARY:'+ie(e.title),'CATEGORIES:'+ie(S().cats[e.cat]));
+    if(e.note)L.push('DESCRIPTION:'+ie(e.note));
+    if(e.rep){const r=e.rep;let u='';if(r.until)u=';UNTIL='+(e.all?c(r.until):D(r.until+'T23:59').toISOString().replace(/[-:]|\.\d+/g,''));L.push('RRULE:FREQ='+{d:'DAILY',w:'WEEKLY',m:'MONTHLY',y:'YEARLY'}[r.f]+';INTERVAL='+(r.n||1)+(r.f==='w'?';WKST=MO;BYDAY='+(r.days?.length?r.days:[s.getDay()]).map(x=>IW[x]).join(','):'')+u)}
+    for(const x of e.ex||[])L.push(T('EXDATE',x+e.start.slice(10)));
+    for(const m of e.rem||[])L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ie(e.title),'TRIGGER:-PT'+m+'M','END:VALARM');
+    L.push('END:VEVENT')}
+  L.push('END:VCALENDAR');const en=new TextEncoder();
+  return L.map(l=>{let out='',n=0;for(const ch of l){const b=en.encode(ch).length;if(n+b>73){out+='\r\n ';n=1}out+=ch;n+=b}return out}).join('\r\n')+'\r\n'}
+function tzD(y,m,d,h,i,tz){const g=Date.UTC(y,m-1,d,h,i);const off=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(t).map(x=>[x.type,+x.value]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-t};
+  try{return new Date(g-off(g-off(g)))}catch{return new Date(y,m-1,d,h,i)}}
+function pd(v,par){const m=/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?/.exec(v);if(!m)return null;const[,y,mo,d,h,i,,z]=m;if(!h)return{d:new Date(+y,mo-1,+d),all:true};
+  if(z)return{d:new Date(Date.UTC(+y,mo-1,+d,+h,+i))};return{d:par.TZID?tzD(+y,+mo,+d,+h,+i,par.TZID.replace(/"/g,'')):new Date(+y,mo-1,+d,+h,+i)}}
+const pdur=v=>{const m=/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?)?/.exec(v||'');return m?(m[1]==='-'?-1:1)*((+m[2]||0)*10080+(+m[3]||0)*1440+(+m[4]||0)*60+(+m[5]||0)):0};
+const hash=s=>{let a=5381,b=52711;for(const c of s){const n=c.codePointAt(0);a=(a*33^n)>>>0;b=(b*31^n)>>>0}return a.toString(36)+b.toString(36)};
+function fromICS(txt){const ch={},ovr=[];let ev=null,al=null,n=0,skip=0,simple=0;
+  for(const l of txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/)){const m=/^([^:;]+)((?:;[^=]+=(?:"[^"]*"|[^:;]*))*):(.*)$/.exec(l);if(!m)continue;const N=m[1].toUpperCase(),v=m[3],par=Object.fromEntries([...m[2].matchAll(/;([^=]+)=("[^"]*"|[^;:]*)/g)].map(x=>[x[1].toUpperCase(),x[2]]));
+    if(N==='BEGIN'&&v==='VEVENT'){ev={ex:[],rem:[]};continue}if(!ev)continue;if(N==='BEGIN'&&v==='VALARM'){al={};continue}
+    if(al){if(N==='TRIGGER'&&!par.VALUE&&par.RELATED!=='END'){const t=-pdur(v);if(t>=0)ev.rem.push(t)}if(N==='END')al=null;continue}
+    if(N==='DTSTART')ev.s=pd(v,par);else if(N==='DTEND')ev.e=pd(v,par);else if(N==='DURATION')ev.du=pdur(v);else if(N==='SUMMARY')ev.t=iu(v);else if(N==='DESCRIPTION')ev.n=iu(v);else if(N==='UID')ev.u=v;else if(N==='RRULE')ev.r=Object.fromEntries(v.split(';').map(x=>x.split('=')));else if(N==='EXDATE')ev.ex.push(...v.split(',').map(x=>pd(x,par)).filter(Boolean).map(x=>key(x.d)));else if(N==='RECURRENCE-ID')ev.rid=pd(v,par);else if(N==='STATUS')ev.st=v;else if(N==='CATEGORIES')ev.c=iu(v);
+    else if(N==='END'&&v==='VEVENT'){const x=ev;ev=null;if(!x.s||isNaN(x.s.d)){skip++;continue}const u=x.u||hash((x.t||'')+ls(x.s.d)),own=/@planner$/.test(u)&&/^e[a-z0-9]+$/.test(u.slice(0,-8))?u.slice(0,-8):null,mid=own||'i'+hash(u);
+      if(x.rid)ovr.push([mid,key(x.rid.d)]);if(x.st==='CANCELLED')continue;
+      const id=x.rid?mid+'r'+key(x.rid.d).replace(/-/g,''):mid,s=x.s.d,al=!!x.s.all,old=items.get(id);let dur=x.e?(al?dd(s,x.e.d)*1440:Math.round((x.e.d-s)/MIN)):x.du||(al?1440:30);if(!(dur>0))dur=al?1440:15;
+      const ci=S().cats.indexOf(x.c),it={k:'e',id,title:(x.t||'（沒有標題）').slice(0,200),start:ls(s),dur,all:al,cat:ci>=0?ci:old?.cat??5,buf:old?.buf||0,rem:[...new Set(x.rem)],note:(x.n||'').slice(0,5000),ex:x.ex,done:old?.done||{},rep:null};for(const q of['task','plan','unit','rv'])if(old?.[q]!=null)it[q]=old[q];if(!own&&!x.rid)it.uid=u;
+      const r=x.r;if(r){const f={DAILY:'d',WEEKLY:'w',MONTHLY:'m',YEARLY:'y'}[r.FREQ],by=r.BYDAY?.split(',');const bad=!f||r.BYSETPOS||r.BYWEEKNO||r.BYYEARDAY||r.BYHOUR||(by&&f!=='w'&&!(f==='d'))||(by&&by.some(q=>q.length>2))||(r.BYMONTHDAY&&+r.BYMONTHDAY!==s.getDate())||(r.BYMONTH&&(f!=='y'||+r.BYMONTH!==s.getMonth()+1));
+        if(bad)simple++;else{it.rep={f,n:+r.INTERVAL||1,until:r.UNTIL?key(pd(r.UNTIL,{}).d):null};if(by){it.rep.f='w';it.rep.days=by.map(q=>IW.indexOf(q)).filter(q=>q>=0).sort()}else if(f==='w')it.rep.days=[s.getDay()];
+          if(r.COUNT){let c=+r.COUNT,d=s,g=0;while(g++<20000){if(hits(it.rep,s,d)&&!--c)break;d=addD(d,1)}it.rep.until=key(d)}}}
+      ch[id]=it;n++}}
+  for(const[m,k]of ovr){const b=ch[m]||(items.get(m)&&clean(items.get(m)));if(b&&!b.ex.includes(k)){b.ex.push(k);ch[m]=b}}
+  return{ch,n,skip,simple}}
+let dl=null;if(window.claude?.use)claude.use('downloads').then(x=>dl=x).catch(()=>{});
+async function saveFile(name,text,type){if(dl){try{await dl.save({filename:name,data:new Blob([text],{type})})}catch(e){if(e?.code==='invalid_argument'||e?.code==='unsupported_type')return false;toast('沒有下載')}return true}
+  if(window.claude?.use)return false;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
+const backup=()=>JSON.stringify({app:'planner',v:1,items:Object.fromEntries(items)});
+function restore(txt){const j=JSON.parse(txt);if(j.app!=='planner'||!j.items)throw 0;const free=new Set(['title','note','t','name','txt','s','cats']),bad=(v,k)=>typeof v==='string'?!free.has(k)&&/[<>"&]/.test(v):v&&typeof v==='object'?Object.entries(v).some(([q,x])=>bad(x,Array.isArray(v)?k:q)):false,ch={};
+  for(const[id,v]of Object.entries(j.items))if(/^[\w-]{1,120}$/.test(id)&&v&&'etlpfs'.includes(v.k)&&v.k&&!bad(v,''))ch[id]=v;const n=Object.keys(ch).length;if(!n)throw 0;return commit(ch,'已還原備份')?n:0}
+function io(){open('<div class="in" id="fi"><h2>匯入／匯出</h2><h3>匯出</h3><p>ICS 檔可以匯入 Google 日曆、Apple 行事曆和 Outlook，提醒與重複規則會一起帶過去。部分行事曆會改用自己的預設提醒。</p><div class="ck"><button class="p" id="i-x">下載全部行程（.ics）</button><button id="i-c">複製 ICS 內容</button></div><textarea id="i-o" rows="4" readonly hidden aria-label="ICS 內容"></textarea><h3>匯入</h3><p>選擇從其他行事曆匯出的 .ics 檔。同一個檔案再次匯入會更新原有行程，不會重複新增。</p><input type="file" id="i-f" accept=".ics,text/calendar" aria-label="選擇 ICS 檔"><p id="i-r" role="status"></p><p class="mut">這裡是手動匯入匯出，不會和 Google 日曆自動同步。在 Google 日曆改的內容，要重新匯出再匯入。</p><h3>完整備份</h3><p>包含行程、任務、學習計畫、範本、設定和番茄鐘紀錄。換到另一個網址或瀏覽器時，用這個搬資料。</p><div class="ck"><button id="i-b">下載完整備份</button><button id="i-bc">複製備份內容</button></div><label class="f">還原：貼上備份內容<textarea id="i-bt" rows="3"></textarea></label><div class="ck"><button id="i-br">從貼上的內容還原</button><label>或選備份檔 <input type="file" id="i-bf" accept=".json,application/json" aria-label="選擇備份檔"></label></div><div class="act"><i></i><button data-x>關閉</button></div></div>',()=>{
+  $('#i-x').onclick=async()=>{const t=toICS(all('e'));if(!await saveFile('schedule-'+key(new Date())+'.ics',t,'text/calendar')){$('#i-o').hidden=false;$('#i-o').value=t;$('#i-o').select();toast('這裡無法下載，請複製內容存成 .ics 檔')}};
+  const show=t=>{$('#i-bt').value=t;$('#i-bt').select()},rs=t=>{try{const n=restore(t);if(n)toast('已還原 '+n+' 筆資料',['復原',undo])}catch{toast('讀不懂這份備份，請確認內容完整')}};
+  $('#i-b').onclick=async()=>{if(!await saveFile('planner-backup-'+key(new Date())+'.json',backup(),'application/json')){show(backup());toast('這裡無法下載，請複製下方內容')}};
+  $('#i-bc').onclick=()=>navigator.clipboard.writeText(backup()).then(()=>toast('已複製備份'),()=>show(backup()));
+  $('#i-br').onclick=()=>rs($('#i-bt').value);$('#i-bf').onchange=async e=>{const f=e.target.files[0];if(f)rs(await f.text())};
+  $('#i-c').onclick=()=>{const t=toICS(all('e'));navigator.clipboard.writeText(t).then(()=>toast('已複製'),()=>{$('#i-o').hidden=false;$('#i-o').value=t;$('#i-o').select()})};
+  $('#i-f').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=fromICS(await f.text());if(!r.n&&!Object.keys(r.ch).length){$('#i-r').textContent='這個檔案裡沒有找到行程。';return}
+    if(commit(r.ch,'已匯入 '+r.n+' 項行程'))$('#i-r').textContent='已匯入 '+r.n+' 項。'+(r.simple?r.simple+' 項的重複規則太特殊（例如「每月第二個週一」），只匯入了第一次。':'')+(r.skip?r.skip+' 項沒有日期，已略過。':'')}catch{$('#i-r').textContent='讀不懂這個檔案，請確認是 .ics 格式。'}}})}
+
+/* ---------- 提示與提醒 ---------- */
+function toast(t,btn,rem){const b=$('#toasts');if(!rem)b.querySelectorAll('.toast:not(.rem)').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast'+(rem?' rem':'');const s=document.createElement('span');s.textContent=t;d.append(s);if(btn){const x=document.createElement('button');x.textContent=btn[0];x.onclick=()=>{d.remove();btn[1]()};d.append(x)}
+  if(!rem){const c=document.createElement('button');c.className='cls';c.textContent='×';c.setAttribute('aria-label','關閉提示');c.onclick=()=>d.remove();d.append(c)}
+  (dlg.open?dlg:document.body).append(b);b.append(d);if(!rem)setTimeout(()=>d.remove(),7000);return d}
+dlg.addEventListener('close',()=>document.body.append($('#toasts')));
+let last=Date.now(),actx=null;addEventListener('pointerdown',()=>{try{actx??=new AudioContext()}catch{}},{once:true});
+const beep=()=>{try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.6);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.6)}catch{}};
+setInterval(()=>{const now=Date.now();if(ready)for(const o of expand(new Date(last),new Date(now+8*DAY)))for(const m of o.it.rem||[]){const t=o.s-m*MIN;if(t>last&&t<=now&&!isDone(o)){toast((m?durT(m)+'後：':'現在開始：')+o.it.title+'（'+(o.it.all?md(o.s):hm(o.s))+'）',['知道了',()=>{}],true);beep()}}
+  last=now;if((view==='day'||view==='week')&&!busyDrag){const l=$('.nowl'),n=new Date();if(l&&l.parentNode.dataset.d===key(n))l.style.top=(n-d0(n))/DAY*100+'%';else if(l)render()}},15000);
+
+/* ---------- 番茄鐘：以結束時刻計時，分頁在背景也準 ---------- */
+const PC={f:25,s:5,l:15,ev:4,auto:true,snd:true,lock:true},pm={ph:'f',run:false,end:0,left:0,n:0,name:'',ref:null,owe:[],on:false,unl:false,aw:0};
+const PN={f:'專注',s:'短休息',l:'長休息'},pLen=()=>PC[pm.ph]*MIN,pLeft=()=>Math.max(0,pm.run?pm.end-Date.now():pm.left);
+const pSave=()=>{try{localStorage.setItem('planner-pomo',JSON.stringify({c:PC,p:pm}))}catch{}},pLoad=()=>{try{const x=JSON.parse(localStorage.getItem('planner-pomo'));if(x){Object.assign(PC,x.c);Object.assign(pm,x.p);return true}}catch{}return false};
+if(!pLoad()||!pm.left)pm.left=pLen();
+const mmss=ms=>{const t=Math.ceil(ms/1000);return p2(Math.floor(t/60))+':'+p2(t%60)};
+const pOwe=(when,m,n)=>{if(m>=1)pm.owe.push({d:key(new Date(when)),t:pm.name||'專注',m:Math.round(m),n})};
+function pFlush(){if(!ready||!pm.owe.length)return;const ch={};for(const o of pm.owe.splice(0)){const id='f'+o.d,x=ch[id]||(items.get(id)?JSON.parse(JSON.stringify(items.get(id))):{k:'f',id,d:o.d,l:[]}),q=x.l.find(y=>y.t===o.t);if(q){q.m+=o.m;q.n+=o.n}else x.l.push({t:o.t,m:o.m,n:o.n});ch[id]=x}pSave();if(busyDrag){for(const id in ch)items.set(id,ch[id]);persist(Object.keys(ch))}else commit(ch,'',true)}
+function pNext(){if(pm.ph==='f'){pm.n++;pm.ph=pm.n%PC.ev===0?'l':'s'}else{pm.ph='f';pm.aw=0}pm.run=false;pm.left=pLen()}
+function pStart(){if(!pm.run){pm.unl=false;if(PC.lock&&pm.ph==='f'&&!document.fullscreenElement&&navigator.userActivation?.isActive!==false)try{document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch{}pm.end=Date.now()+(pm.left||pLen());pm.run=true;pm.on=true;pSave();pDraw()}}
+function pPause(){if(pm.run){pm.left=pLeft();pm.run=false;pSave();pDraw()}}
+function pDone(){const end=pm.end;try{const o=JSON.parse(localStorage.getItem('planner-pomo'))?.p;if(o&&o.end!==end){Object.assign(pm,o);return pDraw()}}catch{}
+  const was=pm.ph,late=Date.now()-end>90000;if(was==='f')pOwe(end,PC.f,1);pNext();if(PC.auto&&!late)pStart();pSave();pDraw();$$('.toast.pmt').forEach(x=>x.remove());
+  const go=PC.auto&&!late;toast(was==='f'?'專注結束，'+(pm.ph==='l'?'長休息 ':'休息 ')+PC[pm.ph]+' 分鐘':'休息結束，'+(go?'開始下一輪專注':'準備好就開始專注'),go?['知道了',()=>{}]:['開始',pStart],true)?.classList.add('pmt');
+  if(PC.snd){beep();setTimeout(beep,700);setTimeout(beep,1400)}}
+function pSkip(){if(pm.ph==='f'){const m=(pLen()-pLeft())/MIN;pOwe(Date.now(),m,0);pm.ph=(pm.n+1)%PC.ev===0?'l':'s'}else{pm.ph='f';pm.aw=0}pm.run=false;pm.left=pLen();pSave();pDraw()}
+function pStop(){pm.aw=0;pm.run=false;pm.ph='f';pm.n=0;pm.left=pLen();pm.on=false;pSave();pDraw()}
+const today=()=>{const x=items.get('f'+key(new Date()))?.l||[];return{n:x.reduce((a,q)=>a+q.n,0),m:x.reduce((a,q)=>a+q.m,0)}};
+let locked=false,wl=null,wlBusy=false;
+function wake(on){if(on&&!wl&&!wlBusy&&document.visibilityState==='visible'&&navigator.wakeLock){wlBusy=true;navigator.wakeLock.request('screen').then(x=>{wl=x;x.addEventListener('release',()=>{wl=null;wlBusy=false})},()=>{})}else if(!on){wl?.release().catch(()=>{});wl=null;wlBusy=false}}
+function pLock(L,t){const typing=(dlg.open&&!$('#pk-w'))||$('#ask').open||busyDrag,want=PC.lock&&pm.run&&pm.ph==='f'&&!pm.unl&&(locked||!typing);
+  if(want!==locked){locked=want;$('#lock').hidden=!want;document.body.classList.toggle('lk',want);for(const e of ['header','#note','#pbar','#main'])$(e).inert=want;if(want){if(dlg.open)dlg.close();$('#lk-u').focus({preventScroll:true})}else{$('#lk-u').classList.remove('on');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}
+  if(want){$('#lk-t').textContent=t;$('#lk-n').textContent=pm.name||'專注中';$('#lk-l i').style.width=(1-L/pLen())*100+'%';$('#lk-a').textContent=pm.aw?'這一輪離開頁面 '+pm.aw+' 次':'休息時間到會自動解鎖'}}
+let hold;const holdOff=()=>{clearTimeout(hold);$('#lk-u').classList.remove('on')},holdOn=()=>{holdOff();$('#lk-u').classList.add('on');hold=setTimeout(()=>{holdOff();pm.unl=true;pSave();pDraw();toast('已解鎖，番茄鐘還在計時')},2000)};
+{const u=$('#lk-u');u.addEventListener('pointerdown',e=>{if(!e.button)holdOn()});for(const x of ['pointerup','pointercancel','pointerleave','blur'])u.addEventListener(x,holdOff);u.addEventListener('contextmenu',e=>e.preventDefault());u.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)holdOn()}});u.addEventListener('keyup',holdOff)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){holdOff();if(locked){pm.aw++;pSave()}}else{wlBusy=false;pDraw()}});
+function pDraw(){const L=pLeft(),t=mmss(L);wake(pm.run);pLock(L,t);const bk=pm.ph!=='f',b=$('#pbar');b.hidden=!pm.on||(dlg.open&&!!$('#pk'));b.classList.toggle('bk',bk);$('#pb-t').textContent=t;$('#pb-n').textContent=PN[pm.ph]+(pm.run?'':'（暫停）')+(!bk&&pm.name?'：'+pm.name:'');$('#pb-g').textContent=pm.run?'暫停':'開始';
+  document.title=pm.on&&pm.run?t+' '+PN[pm.ph]:'時間排程';
+  const k=$('#pk');if(!k)return;k.classList.toggle('bk',bk);$('#pk-t').textContent=t;$('#pk-p').textContent=PN[pm.ph];$('#pk-g').textContent=pm.run?'暫停':L<pLen()?'繼續':'開始';$('#pk-c').style.strokeDashoffset=(1-L/pLen())*100;
+  $('#pk-d').innerHTML=Array.from({length:PC.ev},(_,i)=>'<i'+(i<(pm.ph==='l'?PC.ev:pm.n%PC.ev)?' class="on"':'')+'></i>').join('');const q=today();$('#pk-s').textContent='今天完成 '+q.n+' 顆番茄，專注 '+durT(q.m);
+  const o=pRef();$('#pk-ok').hidden=!o||isDone(o)}
+const pRef=()=>{const it=pm.ref&&items.get(pm.ref.id);if(!it)return null;const s=at(D(pm.ref.k),hm(D(it.start)));return{it,s,e:addM(s,it.dur),k:pm.ref.k}};
+function pomo(o){const now=new Date(),L=expand(d0(now),addD(d0(now),1)).filter(x=>!x.it.all&&!isDone(x)&&x.k===key(now));
+  if(o){if(!pm.run||pm.ph!=='f'||pm.ref?.id!==o.it.id){if(pm.run&&pm.ph==='f')pSkip(),pm.ph='f',pm.left=pLen();pm.ref={id:o.it.id,k:o.k};pm.name=o.it.title}if(!L.some(x=>x.it.id===o.it.id&&x.k===o.k))L.unshift(o)}
+  else if(!pm.on&&!pm.name){const c=L.find(x=>x.e>now);if(c){pm.ref={id:c.it.id,k:c.k};pm.name=c.it.title}}
+  const v=pm.ref?pm.ref.id+'|'+pm.ref.k:'';if(v&&!L.some(x=>x.it.id+'|'+x.k===v)){const x=pRef();if(x)L.unshift(x);else pm.ref=null}
+  const num=(i,l,x,a,b)=>'<label class="f">'+l+'<input id="pk-'+i+'" type="number" min="'+a+'" max="'+b+'" value="'+x+'"></label>';
+  open('<div class="in" id="pk-w"><h2>番茄鐘</h2><div class="pk" id="pk"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="pk-c" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100"/></svg><div class="mid"><b class="num" id="pk-t" role="timer"></b><span id="pk-p"></span><div class="dots" id="pk-d"></div></div></div><div class="ck" style="margin-top:12px"><button class="p" id="pk-g"></button><button id="pk-k">跳過這段</button><button id="pk-r">結束</button></div></div>'
+  +'<label class="f">在讀什麼<select id="pk-e">'+opts([...L.map(x=>[x.it.id+'|'+x.k,hm(x.s)+' '+x.it.title]),['','自己輸入…']],pm.ref?v:'')+'</select></label><label class="f" id="pk-nw">內容<input id="pk-n" maxlength="100" placeholder="例如：數學 1-2 習題" value="'+H(pm.name)+'"></label><div><button id="pk-ok">這項行程讀完了，打勾</button></div><p id="pk-s" class="mut"></p>'
+  +'<details><summary style="cursor:pointer;min-height:32px">調整時間</summary><div class="g2">'+num('f','專注（分）',PC.f,1,180)+num('b','短休息（分）',PC.s,1,60)+num('l','長休息（分）',PC.l,1,90)+num('v','幾顆後長休息',PC.ev,2,8)+'</div><div class="ck"><label><input type="checkbox" id="pk-a" '+(PC.auto?'checked':'')+'>自動接下一段</label><label><input type="checkbox" id="pk-m" '+(PC.snd?'checked':'')+'>結束時有聲音</label></div></details><div class="ck"><label><input type="checkbox" id="pk-lk" '+(PC.lock?'checked':'')+'>專注時鎖定畫面</label></div><div class="act"><i></i><button data-x>縮小，繼續計時</button></div></div>',()=>{
+    const nw=()=>$('#pk-nw').hidden=!!$('#pk-e').value;nw();
+    $('#pk-g').onclick=()=>pm.run?pPause():pStart();$('#pk-k').onclick=()=>{const r=pm.run;pSkip();if(r&&PC.auto)pStart()};$('#pk-r').onclick=()=>{if(pm.ph==='f')pOwe(Date.now(),(pLen()-pLeft())/MIN,0);pStop()};
+    $('#pk-e').onchange=e=>{const x=e.target.value;nw();if(x){const[id,k]=x.split('|');pm.ref={id,k};pm.name=items.get(id)?.title||''}else{pm.ref=null;pm.name='';$('#pk-n').value='';$('#pk-n').focus()}pSave();pDraw()};
+    $('#pk-n').oninput=e=>{pm.name=e.target.value.trim();pSave()};
+    $('#pk-ok').onclick=()=>{const o=pRef();if(o&&!isDone(o)){toggle(o);pDraw()}};
+    for(const[i,k]of[['f','f'],['b','s'],['l','l'],['v','ev']])$('#pk-'+i).onchange=e=>{const idle=!pm.run&&pm.left===pLen(),x=Math.min(+e.target.max,Math.max(+e.target.min,Math.round(+e.target.value)||PC[k]));if(k===pm.ph&&!idle){e.target.value=PC[k];return toast('這段結束後再改，或先按「結束」')}PC[k]=x;e.target.value=x;if(idle)pm.left=pLen();pSave();pDraw()};
+    $('#pk-lk').onchange=e=>{PC.lock=e.target.checked;if(PC.lock&&pm.run)pm.unl=false;pSave();pDraw()};$('#pk-a').onchange=e=>{PC.auto=e.target.checked;pSave()};$('#pk-m').onchange=e=>{PC.snd=e.target.checked;pSave()}});pDraw()}
+$('#pb-g').onclick=()=>pm.run?pPause():pStart();$('#pb-o').onclick=()=>pomo();dlg.addEventListener('close',()=>{const k=$('#pk-w');if(k)k.remove();pDraw()});
+addEventListener('storage',e=>{if(e.key==='planner-pomo'){pLoad();pDraw()}});
+setInterval(()=>{if(pm.run&&Date.now()>=pm.end)pDone();pFlush();if(pm.on||$('#pk'))pDraw()},500);pDraw();
+
+/* ---------- 拖曳 ---------- */
+let dg=null,noClick=false;
+addEventListener('touchmove',e=>{if(dg?.on)e.preventDefault()},{passive:false});
+function press(e,h){if(e.button)return;const t=e.pointerType!=='mouse',me=dg={x:e.clientX,y:e.clientY,on:false,h};noClick=false;const st=()=>{if(dg!==me)return;me.on=true;busyDrag=true;h.start?.();h.move(me)};
+  if(t&&!h.now)me.tm=setTimeout(()=>{st();navigator.vibrate?.(12)},320);me.st=st;me.t=t&&!h.now}
+addEventListener('pointermove',e=>{if(!dg)return;const far=Math.hypot(e.clientX-dg.x,e.clientY-dg.y)>5;dg.cx=e.clientX;dg.cy=e.clientY;if(!dg.on){if(!far)return;if(dg.t){clearTimeout(dg.tm);dg=null;return}dg.st()}if(!dg)return;
+  dg.h.move({x:e.clientX,y:e.clientY});const v=$('#view'),r=v.getBoundingClientRect();if(e.clientY>r.bottom-36)v.scrollTop+=12;else if(e.clientY<r.top+70)v.scrollTop-=12});
+function endDrag(ok){const d=dg;if(!d)return;dg=null;clearTimeout(d.tm);if(!d.on)return;busyDrag=false;noClick=true;setTimeout(()=>noClick=false,60);if(ok)d.h.end();$$('.ghost').forEach(x=>x.remove());$$('.over').forEach(x=>x.classList.remove('over'));$$('.drag').forEach(x=>x.classList.remove('drag'));if(stale||!ok){stale=false;render()}}
+addEventListener('pointerup',()=>endDrag(true));addEventListener('pointercancel',()=>endDrag(false));
+$('#view').addEventListener('contextmenu',e=>{if(dg)e.preventDefault()});
+const colAt=x=>{const c=$$('.col');return c.find(q=>{const r=q.getBoundingClientRect();return x>=r.left&&x<r.right})||(x<c[0].getBoundingClientRect().left?c[0]:c.at(-1))};
+const minAt=(c,y)=>{const r=c.getBoundingClientRect();return Math.min(1440,Math.max(0,(y-r.top)/r.height*1440))},sn=m=>Math.round(m/15)*15;
+function ghost(col,m,dur,text,bg){let g=$('.ghost');if(!g){g=document.createElement('div');g.className='ev ghost num'}if(g.parentNode!==col)col.append(g);g.style.cssText='left:2px;right:4px;top:'+m/14.4+'%;height:'+Math.max(1,Math.min(dur,1440-m)/14.4)+'%;background:'+bg;g.textContent=text}
+const tl=(m,d)=>{const f=x=>p2(Math.floor(x/60)%24)+':'+p2(x%60);return f(m)+'–'+f(m+d)};
+$('#view').addEventListener('pointerdown',e=>{
+  const ev=e.target.closest('.ev'),col=e.target.closest('.col'),ge=e.target.closest('[data-ge]'),gb=e.target.closest('[data-g]');if(!ready)return;
+  if(ge||gb){const t=items.get((ge||gb).dataset.ge||(ge||gb).dataset.g),el=ge||gb,w=el.parentNode.clientWidth/28,x0=e.clientX,l0=el.style.left;let n=0;
+    return press(e,{now:!!ge,move:p=>{n=Math.round((p.x-x0)/w);el.style.left='calc('+l0+' + '+n*w+'px)'},end:()=>{const x={...t};if(!n)return render();x.due=ls(addD(D(t.due),n));if(gb&&!ge)x.from=key(addD(D(t.from),n));else if(x.due.slice(0,10)<t.from){render();return toast('截止日不能早於開始日')}
+      const ch={[t.id]:x};if(!ge)for(const b of blocksOf(t.id))if(!b.done?.[b.start.slice(0,10)])ch[b.id]={...b,start:ls(addD(D(b.start),n))};commit(ch,ge?'截止日改到 '+md(D(x.due)):'已把「'+t.title+'」移動 '+n+' 天')}})}
+  if(ev&&col){const o=occMap[ev.dataset.o],rs=e.target.classList.contains('rs'),bg=cc(o.it.cat),c0=col,grab=minAt(col,e.clientY)-(o.s-D(col.dataset.d))/MIN;let c=col,m=0,d=o.it.dur;
+    return press(e,{start:()=>ev.classList.add('drag'),move:p=>{if(rs){m=(o.s-D(c0.dataset.d))/MIN;d=Math.max(15,sn(minAt(c0,p.y))-m);ghost(c0,Math.max(0,m),d+Math.min(0,m),tl((m+1440)%1440,d),bg)}else{c=colAt(p.x);m=Math.min(1425,Math.max(-1425,sn(minAt(c,p.y)-grab)));ghost(c,Math.max(0,m),d+Math.min(0,m),tl((m+1440)%1440,d),bg)}},
+      end:()=>{const s=rs?o.s:addM(D(c.dataset.d),m);if(+s===+o.s&&d===o.it.dur)return render();const x=clean(o.it);x.start=ls(s);x.dur=d;if(!x.rep&&x.done[o.k]){delete x.done[o.k];x.done[key(s)]=1}
+        Promise.resolve(change(o,x,rs?'時長改為 '+durT(d):'移到 '+md(s)+' '+hm(s))).then(ok=>ok||render())}})}
+  if(ev&&e.target.closest('.mc')){const o=occMap[ev.dataset.o],from=ev.closest('.mc').dataset.d;let to=from;
+    return press(e,{start:()=>ev.classList.add('drag'),move:p=>{const c=document.elementFromPoint(p.x,p.y)?.closest?.('.mc');$$('.over').forEach(x=>x.classList.remove('over'));if(c){c.classList.add('over');to=c.dataset.d}},
+      end:()=>{const n=dd(D(from),D(to));if(!n)return render();const s=addD(o.s,n),x=clean(o.it);x.start=ls(s);if(!x.rep&&x.done[o.k]){delete x.done[o.k];x.done[key(s)]=1}Promise.resolve(change(o,x,'移到 '+md(s))).then(ok=>ok||render())}})}
+  if(col&&!ev){const a=Math.floor(minAt(col,e.clientY)/15)*15;let m=a,d=60;press(e,{move:p=>{const q=sn(minAt(col,p.y));m=Math.min(a,q);d=Math.max(15,Math.abs(q-a));ghost(col,m,d,tl(m,d),'var(--c0)')},end:()=>newEv(addM(D(col.dataset.d),m),d)})}
+});
+
+/* ---------- 操作 ---------- */
+const go=n=>{cur=view==='month'||(view==='stats'&&statR==='month')?new Date(cur.getFullYear(),cur.getMonth()+n,1):addD(cur,n*({day:1,list:30}[view]||7));if(view==='day'||view==='week')scrolled=scrolled&&true;render()};
+const setV=(v,d)=>{view=v;if(d)cur=d;scrolled=false;render();if(!['day','week'].includes(v)){$('#view').scrollTop=0;$('#view').scrollLeft=0}};
+const nextSlot=()=>{const n=new Date();if(cur<=n&&n<addD(cur,1)||view!=='day'){const s=addM(d0(n),Math.ceil((n-d0(n))/MIN/30)*30);return s}return at(cur,S().ws)};
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);$('#today').onclick=()=>{cur=d0(new Date());scrolled=false;render()};$('#undo').onclick=undo;$('#add').onclick=()=>newEv(nextSlot());
+const more=v=>{if(v)$$('.toast:not(.rem)').forEach(x=>x.remove());$('#nav').classList.toggle('open',v);$('#bmore').setAttribute('aria-expanded',v);$('#bmore').textContent=v?'收合':'更多'};
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='bmore')return more(!$('#nav').classList.contains('open'));more(false);if(innerWidth<=900&&b.id!=='bside')$('#side').classList.add('off');if(b.dataset.v)setV(b.dataset.v)});$('#bfind').onclick=finder;$('#ttl').onclick=()=>jump();$('#bexam').onclick=()=>editExam();$('#bpomo').onclick=()=>pomo();$('#bday').onclick=()=>{const[a,b]=range(),n=d0(new Date());dayEd(view==='day'?cur:n>=a&&n<b||view==='plans'?n:cur)};$('#bhello').onclick=()=>setHello(!$('#hello'));$('#btpl').onclick=tpls;$('#bio').onclick=io;$('#bset').onclick=sett;$('#bside').onclick=()=>$('#side').classList.toggle('off');
+dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()});
+document.addEventListener('click',e=>{if(noClick&&e.target.closest('#view')){e.preventDefault();e.stopPropagation();return}
+  const q=s=>e.target.closest(s);let b;if(q('dialog'))return;
+  if(b=q('[data-a]')){({bye:()=>setHello(false),newtask:()=>editTask(),newplan:()=>editPlan(),newsub:()=>editSub(),newexam:()=>editExam(),tpl:tpls,demo})[b.dataset.a]();if(showHello){showHello=false;render()}return}
+  if(b=q('[data-c]'))return toggle(occMap[b.dataset.c]);
+  if((b=q('#view [data-o]')))return editEv(occMap[b.dataset.o]);
+  if(b=q('[data-t]'))return editTask(items.get(b.dataset.t));
+  if(b=q('[data-l]'))return editPlan(items.get(b.dataset.l));
+  if(b=q('[data-rl]')){const[ch,r]=studyChanges(items.get(b.dataset.rl));return commit(ch,'已重新排入 '+r.placed.length+' 次'+(r.miss?'，還有 '+durT(r.miss)+'沒有空檔':''))}
+  if(view==='day'&&(b=q('#view [data-day]')))return dayEd(D(b.dataset.day));
+  if(b=q('[data-day]'))return setV('day',D(b.dataset.day));
+  if(b=q('[data-sr]')){statR=b.dataset.sr;return render()}
+  if(b=q('[data-see]')){if(innerWidth<=900)$('#side').classList.add('off');return setV('day',D(b.dataset.see))}
+  if(b=q('[data-re]')){const t=items.get(b.dataset.re),[ch,pl]=taskChanges(t,'even');return commit(ch,'已重新排入 '+pl.placed.length+' 塊'+(pl.miss?'，還有 '+durT(pl.miss)+'沒有空檔':''))}
+  if(b=q('[data-fix]')){const o=cfl[b.dataset.fix].b,t=(o.it.task||o.it.plan)&&items.get(o.it.task||o.it.plan),c=suggest(o.it.dur,t?Math.max(1,dd(new Date(),D(t.due))+1):14,'any',o.it.buf||0,x=>x.it.id===o.it.id&&x.k===o.k,5).find(c=>!t||c.e<=D(t.due));if(!c)return toast('找不到夠長的空檔');const x=clean(o.it);x.start=ls(c.s);return change(o,x,'「'+x.title+'」移到 '+md(c.s)+' '+hm(c.s))}
+  if((b=q('.col'))&&e.detail){const m=Math.floor(minAt(b,e.clientY)/30)*30;newEv(addM(D(b.dataset.d),m))}
+},true);
+$('#view').addEventListener('input',e=>{if(e.target.id==='q'&&!e.isComposing){query=e.target.value;render()}});
+$('#view').addEventListener('compositionend',e=>{if(e.target.id==='q'){query=e.target.value;render()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&dg?.on)return endDrag(false);if(locked||dlg.open||$('#ask').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();return undo()}if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const f={n:()=>newEv(nextSlot()),t:()=>$('#today').click(),d:()=>setV('day'),w:()=>setV('week'),m:()=>setV('month'),g:()=>view!=='plans'&&jump(),a:()=>$('#bday').click(),p:()=>pomo(),h:()=>$('#fold').click(),ArrowLeft:()=>go(-1),ArrowRight:()=>go(1)}[e.key];if(f){e.preventDefault();f()}});
+let rw=innerWidth;addEventListener('resize',()=>{if((rw<600)!==(innerWidth<600))render();rw=innerWidth});
+function demo(){const t=d0(new Date()),w=mon(t),ch={},E=(title,off,tm,dur,cat,x={})=>{const id='e'+uid();ch[id]={k:'e',id,title,start:key(addD(w,off))+'T'+tm,dur,cat,buf:10,rem:[10],note:'示範資料',ex:[],done:{},rep:null,...x}};
+  E('英文單字',0,'07:30',30,0,{rep:{f:'d',n:1,until:null}});E('程式社團',2,'16:00',90,2,{rep:{f:'w',n:1,days:[3],until:null}});E('慢跑',1,'18:00',45,3,{rep:{f:'w',n:1,days:[2,4,6],until:null}});
+  E('小組討論',dd(w,t)+1,'14:00',90,2);E('看牙醫',dd(w,t)+1,'15:00',60,4);E('校外參訪',dd(w,t)+5,'00:00',2880,4,{all:true,buf:0});
+  if(!commit(ch,'',true))return;const id='t'+uid(),[c2]=taskChanges({k:'t',id,title:'準備期末考',from:key(t),due:key(addD(t,10))+'T22:00',mins:600,chunk:60,cat:0,buf:10},'even');
+  const B={};for(const k of [...Object.keys(ch),...Object.keys(c2)])B[k]=null;commit(c2,'',true);undoS.push({before:B,label:'載入示範資料'});render();toast('已載入示範資料',['復原',undo])}
+
+const fold=m=>{$('header').classList.toggle('min',m);const b=$('#fold');b.textContent=m?'展開':'收起';b.setAttribute('aria-expanded',!m);try{localStorage.setItem('planner-fold',m?'1':'')}catch{}};
+$('#fold').onclick=()=>fold(!$('header').classList.contains('min'));try{if(localStorage.getItem('planner-fold'))fold(true)}catch{}
+if(innerWidth<=900)$('#side').classList.add('off');
+const start=d=>{if(d?.view){view=d.view;cur=D(d.cur)}render();boot();if(d?.ed)editEv({it:d.ed.o.it,s:D(d.ed.o.s),e:D(d.ed.o.e),k:d.ed.o.k},d.ed.v);if(d?.pl)editPlan(d.pl.p,d.pl.n);if(d?.dy)dayEd(D(d.dy.d),d.dy.r)};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,cur:key(cur),ed:dlg.open&&$('#fe')&&draftFn?draftFn():null,dy:dlg.open&&$('#fy')&&draftFn?draftFn():null,pl:dlg.open&&$('#fl')&&draftFn?draftFn():null}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
