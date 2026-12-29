@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>時間排程</title>
-<meta name="claude:search" content="中文排程工具與行事曆（planner, calendar, scheduler）。可切換日、週、月、清單、甘特圖與統計，拖曳調整行程，偵測衝突、尋找空檔、把有截止日的任務自動拆成工作塊，也能依單元與時數建立學習計畫並安排間隔複習，也能按每週次數自動輪流排各科複習，或輸入段考範圍自動排到考前，另有番茄鐘計時、全螢幕專注鎖定與專注紀錄，並支援重複行程、提醒、範本與 ICS 匯入匯出。深藍色側欄（手機為底部選單）搭配白色時間格線，洋紅色標示現在時間與衝突。">
+<meta name="claude:search" content="中文排程工具與行事曆（planner, calendar, scheduler）。可切換日、週、月、清單、甘特圖與統計，拖曳調整行程，偵測衝突、尋找空檔、把有截止日的任務自動拆成工作塊，也能依單元與時數建立學習計畫並安排間隔複習，也能按每週次數自動輪流排各科複習，或輸入段考範圍自動排到考前，另有考試倒數、番茄鐘計時、全螢幕專注鎖定與專注紀錄，並支援重複行程、提醒、範本與 ICS 匯入匯出。深藍色側欄（手機為底部選單）搭配白色時間格線，洋紅色標示現在時間與衝突。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Red+Hat+Display:wght@600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0a1330);--ink:light-dark(#10192e,#e9edf8);--mut:light-dark(#56617a,#a3aecb);--line:light-dark(#dfe3ec,#26325a);--off:light-dark(#f4f5f8,#070f26);--band:light-dark(#0b1f4b,#050b1e);--hot:light-dark(#c90d52,#ff5a95);--act:light-dark(#0b1f4b,#c8d5ff);--actk:light-dark(#fff,#0a1330);--c0:#1f4fd8;--c1:#0b736e;--c2:#7a3ea8;--c3:#ad4e08;--c4:#4b5a75;--c5:#7d6200}
@@ -56,6 +56,15 @@ header.min{padding-block:5px}header.min #today,header.min~#main nav{display:none
     <button id="fold" aria-expanded="true" aria-controls="nav">收起</button>
   </div>
 </header>
+<style>
+.gone{display:none!important}
+#cdbar{display:flex;gap:4px 18px;overflow-x:auto;padding:2px 12px;border-bottom:1px solid var(--line);background:var(--off);flex:none}
+#cdbar{align-items:center;min-height:34px;padding-inline:16px}#cdbar span{flex:none;font-size:15px;white-space:nowrap}#cdbar button{border:0;background:none;min-height:30px;padding:0 4px;flex:none;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}#cdbar b{font-size:19px;margin:0 3px}#cdbar .z b{color:var(--hot)}
+.xt{display:block;width:100%;min-height:22px;margin-top:2px;padding:1px 5px;border:2px solid var(--hot);border-radius:5px;background:var(--bg);color:var(--hot);font-size:13px;font-weight:700;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.cr{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.cr>b{font-size:32px;line-height:1;color:var(--hot)}.cr>b small{font-size:14px;margin-left:3px;color:var(--mut)}
+@media(max-width:600px){.cr{grid-template-columns:78px minmax(0,1fr)}.cr>.ck{grid-column:2;justify-content:flex-start!important}}
+</style>
+<div id="cdbar" role="group" aria-label="考試倒數" hidden></div>
 <div id="note" role="status">載入中…</div>
 <style>
 #pbar{display:flex;align-items:center;gap:10px;padding:5px 16px;background:#c90d52;color:#fff;flex:none}#pbar.bk{background:#0b736e}#pbar b{font-size:20px}#pbar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
@@ -366,7 +375,7 @@ function toggle(o){const n=clean(o.it);isDone(o)?delete n.done[o.k]:n.done[o.k]=
 
 /* ---------- 繪製 ---------- */
 let noHello=false,showHello=false;const setHello=v=>{showHello=v;noHello=!v;try{v?localStorage.removeItem('planner-nohello'):localStorage.setItem('planner-nohello','1')}catch{}render()};try{noHello=!!localStorage.getItem('planner-nohello')}catch{}
-const OPT=[['bsave','儲存'],['list','清單'],['stats','統計'],['bpomo','番茄鐘'],['bexam','段考範圍'],['bday','排整天讀書'],['bside','任務與衝突'],['gantt','甘特圖'],['bfind','找空檔'],['btpl','範本'],['bio','匯入／匯出'],['bhello','快速開始'],['undo','復原']],optEl=k=>$('#nav [data-v='+k+']')||$('#'+k);
+const OPT=[['bsave','儲存'],['list','清單'],['stats','統計'],['bpomo','番茄鐘'],['cdbar','上方的倒數列'],['bexam','段考範圍'],['bday','排整天讀書'],['bside','任務與衝突'],['gantt','甘特圖'],['bfind','找空檔'],['btpl','範本'],['bio','匯入／匯出'],['bhello','快速開始'],['undo','復原']],NT=['undo','bsave','cdbar'],optEl=k=>$('#nav [data-v='+k+']')||$('#'+k);
 let occMap=[];const reg=o=>occMap.push(o)-1;
 const cc=i=>'var(--c'+(+i||0)+')';
 function range(){if(view==='day')return[cur,addD(cur,1)];if(view==='week')return[mon(cur),addD(mon(cur),7)];
@@ -378,7 +387,7 @@ function range(){if(view==='day')return[cur,addD(cur,1)];if(view==='week')return
 function title(a,b){if(view==='plans')return '學習計畫';const e=addD(b,-1);if(view==='month'||(view==='stats'&&statR==='month'))return cur.getFullYear()+' 年 '+(cur.getMonth()+1)+' 月';
   if(view==='day')return cur.getFullYear()+' 年 '+md(cur);return a.getFullYear()+' 年 '+(a.getMonth()+1)+'/'+a.getDate()+' – '+(e.getMonth()+1)+'/'+e.getDate()}
 function render(){
-  occMap=[];const [a,b]=range(),V=$('#view');$('#ttl').textContent=title(a,b);
+  occMap=[];const [a,b]=range(),V=$('#view');$('#ttl').textContent=title(a,b);cdBar();
   $$('#nav [data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===view));$('#bmore').setAttribute('aria-pressed',['list','gantt','stats'].includes(view));$('#undo').disabled=!undoS.length;{const h=S().hide;for(const[k]of OPT)optEl(k).classList.toggle('gone',h.includes(k))}$('#ttl').disabled=view==='plans';for(const i of ['prev','next','today'])$('#'+i).hidden=view==='plans';
   const y=V.scrollTop,x=V.scrollLeft,fid=document.activeElement?.id,sel=document.activeElement?.selectionStart;
   V.innerHTML=({day:grid,week:grid,month,list,plans,gantt,stats})[view](a,b);
@@ -392,7 +401,7 @@ const evCls=(o,cf)=>'ev'+(isDone(o)?' done':'')+(cf?.has(o)?' cf':'');
 function grid(a,b){const n=dd(a,b),occ=expand(a,b),cs=conflicts(occ),cf=new Set(cs.filter(c=>c.c===2).flatMap(c=>[c.a,c.b])),st=S(),now=new Date();
   const hh=s=>{const[x,y]=s.split(':');return(+x+y/60)};let head='<div class="dh gut"></div>',cols='<div class="gut" style="height:calc(var(--h)*24)">'+Array.from({length:23},(_,i)=>'<span class="num" style="top:calc(var(--h)*'+(i+1)+')">'+(i+1)+':00</span>').join('')+'</div>';
   for(let i=0;i<n;i++){const d=addD(a,i),e=addD(d,1),k=key(d),L=occ.filter(o=>o.s<e&&o.e>d),ad=L.filter(o=>o.it.all),ts=L.filter(o=>!o.it.all);
-    head+='<div class="dh'+(k===key(now)?' now':'')+'"><button data-day="'+k+'" aria-label="看 '+md(d)+'">'+WD[d.getDay()]+'<b class="num">'+d.getDate()+'</b></button><div class="ad">'+ad.map(o=>'<button class="'+evCls(o)+'" style="background:'+cc(o.it.cat)+'" data-o="'+reg(o)+'">'+H(o.it.title)+'</button>').join('')+'</div></div>';
+    head+='<div class="dh'+(k===key(now)?' now':'')+'"><button data-day="'+k+'" aria-label="看 '+md(d)+'">'+WD[d.getDay()]+'<b class="num">'+d.getDate()+'</b></button><div class="ad">'+xTag(k)+ad.map(o=>'<button class="'+evCls(o)+'" style="background:'+cc(o.it.cat)+'" data-o="'+reg(o)+'">'+H(o.it.title)+'</button>').join('')+'</div></div>';
     // 重疊分欄
     let cl=[],end=0;const pos=new Map(),flush=()=>{const m=Math.max(...cl.map(o=>pos.get(o)))+1;cl.forEach(o=>pos.set(o,[pos.get(o),m]));cl=[]};
     for(const o of ts){if(cl.length&&o.s>=end)flush();if(!cl.length)end=0;const u=new Set(cl.filter(q=>q.e>o.s).map(q=>pos.get(q)));let c=0;while(u.has(c))c++;pos.set(o,c);cl.push(o);end=Math.max(end,o.e)}if(cl.length)flush();
@@ -404,7 +413,7 @@ function grid(a,b){const n=dd(a,b),occ=expand(a,b),cs=conflicts(occ),cf=new Set(
   return '<div class="tg'+(n===1?' one':'')+'" style="--n:'+n+'">'+head+cols+'</div>'}
 function month(a,b){const occ=expand(a,b),cf=new Set(conflicts(occ).filter(c=>c.c===2).flatMap(c=>[c.a,c.b])),mx=innerWidth<600?3:4;
   return '<div class="mg">'+['一','二','三','四','五','六','日'].map(x=>'<div class="w">'+x+'</div>').join('')+Array.from({length:42},(_,i)=>{const d=addD(a,i),k=key(d),L=occ.filter(o=>o.s<addD(d,1)&&o.e>d),n=L.length>mx?mx-1:mx;
-    return '<div class="mc'+(d.getMonth()!==cur.getMonth()?' o':'')+(k===key(new Date())?' now':'')+'" data-d="'+k+'"><button class="d num" data-day="'+k+'" aria-label="看 '+md(d)+'">'+d.getDate()+'</button>'+L.slice(0,n).map(o=>'<button class="'+evCls(o)+'" style="background:'+cc(o.it.cat)+(cf.has(o)?';outline:2px solid var(--hot);outline-offset:-2px':'')+'" data-o="'+reg(o)+'"><b style="display:inline">'+H(o.it.title)+'</b></button>').join('')+(L.length>n?'<button class="more" data-day="'+k+'" aria-label="還有 '+(L.length-n)+' 項">'+(mx===3?'+'+(L.length-n):'還有 '+(L.length-n)+' 項')+'</button>':'')+'</div>'}).join('')+'</div>'}
+    return '<div class="mc'+(d.getMonth()!==cur.getMonth()?' o':'')+(k===key(new Date())?' now':'')+'" data-d="'+k+'"><button class="d num" data-day="'+k+'" aria-label="看 '+md(d)+'">'+d.getDate()+'</button>'+xTag(k)+L.slice(0,n).map(o=>'<button class="'+evCls(o)+'" style="background:'+cc(o.it.cat)+(cf.has(o)?';outline:2px solid var(--hot);outline-offset:-2px':'')+'" data-o="'+reg(o)+'"><b style="display:inline">'+H(o.it.title)+'</b></button>').join('')+(L.length>n?'<button class="more" data-day="'+k+'" aria-label="還有 '+(L.length-n)+' 項">'+(mx===3?'+'+(L.length-n):'還有 '+(L.length-n)+' 項')+'</button>':'')+'</div>'}).join('')+'</div>'}
 function list(a,b){const q=query.trim().toLowerCase();if(q){a=addD(cur,-180);b=addD(cur,365)}
   let L=expand(a,b);if(q)L=L.filter(o=>(o.it.title+' '+(o.it.note||'')).toLowerCase().includes(q)).slice(0,200);
   const by={};for(const o of L)(by[key(o.s<a?a:o.s)]??=[]).push(o);
@@ -443,7 +452,8 @@ function side(){const now=new Date();cfl=conflicts(expand(now,addD(d0(now),14)))
 
 /* ---------- 視窗 ---------- */
 const dlg=$('#dlg');let draftFn=null;
-function open(html,init){dlg.innerHTML=html;draftFn=null;init?.(dlg);if(!dlg.open)dlg.showModal()}
+const toastBox=$('#toasts');
+function open(html,init){document.body.append(toastBox);dlg.innerHTML=html;draftFn=null;init?.(dlg);if(!dlg.open)dlg.showModal();if(toastBox.children.length)dlg.append(toastBox)}
 const opts=(l,v)=>l.map(([a,b])=>'<option value="'+a+'"'+(String(a)===String(v)?' selected':'')+'>'+H(b)+'</option>').join('');
 const catO=v=>opts(S().cats.map((c,i)=>[i,c]),v);
 const REM=[[0,'開始時'],[5,'5 分前'],[10,'10 分前'],[30,'30 分前'],[60,'1 小時前'],[1440,'1 天前'],[10080,'1 週前']],BUF=[[0,'不留'],[5,'5 分鐘'],[10,'10 分鐘'],[15,'15 分鐘'],[30,'30 分鐘'],[60,'1 小時']];
@@ -512,6 +522,21 @@ function editSub(p,isNew=!p){const st=S();p=p||{k:'l',sub:true,id:'l'+uid(),titl
     $('#fl').onsubmit=e=>{e.preventDefault();const x=read(),b=bad(x);if(!x.title||b)return toast(b||'請填名稱');const[ch,q]=studyChanges(x);if(commit(ch,'已排入 '+q.placed.length+' 次複習'+(q.miss?'，有 '+Math.round(q.miss/x.chunk)+' 次沒有空檔':''))){dlg.close();setV('plans')}};
     if(!isNew)$('#l-del').onclick=()=>{const ch={[p.id]:null};for(const b of blocksOf(p.id))ch[b.id]=null;dlg.close();commit(ch,'已刪除「'+p.title+'」與它的行程')};
     draftFn=()=>({p:read(true),n:isNew})})}
+/* ---------- 考試倒數 ---------- */
+const PRE=[['學測','2027-01-22'],['APCS 1 月場','2027-01-10'],['APCS 3 月場','2027-03-14'],['分科測驗','2027-07-10']];
+const XH=()=>S().xh||[],autoX=()=>{const f=PRE.filter(([,d])=>d>=key(new Date())),a=f.filter(x=>x[0].startsWith('APCS')&&!XH().includes(x[0])).sort((x,y)=>x[1]<y[1]?-1:1)[0];return[...f.filter(x=>x[0]==='學測'&&!XH().includes(x[0])),...(a?[a]:[])].filter(([t,d])=>!all('x').some(x=>x.title===t&&x.date===d)).map(([t,d])=>({id:'pre:'+t,t,d,pre:1}))},setXH=(l,m)=>commit({settings:{...S(),xh:l}},m);
+const exams=()=>[...autoX(),...all('x').map(x=>({id:x.id,t:x.title,d:x.date})),...all('l').filter(p=>p.exam).map(p=>({id:p.id,t:p.title,d:key(addD(D(p.due.slice(0,10)),1)),p}))].map(x=>({...x,n:dd(new Date(),D(x.d))})).filter((x,i,L)=>x.n>=0&&(x.p||!L.some(y=>y.p&&y.t===x.t&&y.d===x.d))).sort((a,b)=>a.n-b.n);
+let dayK=key(new Date());
+function cdBar(){dayK=key(new Date());const L=exams(),b=$('#cdbar');b.hidden=!ready;b.innerHTML=L.map(x=>'<span class="'+(x.n<=7?'z':'')+'">'+H(x.t)+(x.n?' 還有<b class="num">'+x.n+'</b>天':'<b>就是今天</b>')+'</span>').join('')+'<button data-a="cd">'+(L.length?'編輯':'加入考試倒數')+'</button>'}
+const xTag=k=>exams().filter(x=>x.d===k).map(x=>'<button class="xt" data-a="cd">考試 '+H(x.t)+'</button>').join('');
+function cdDlg(){const L=exams(),have=new Set(L.map(x=>x.t+x.d)),P=PRE.filter(([t,d])=>dd(new Date(),D(d))>=0&&!have.has(t+d));
+  open('<form id="fc"><h2>考試倒數</h2>'+(L.length?'<div>'+L.map(x=>'<div class="cr"><b class="num">'+(x.n?x.n+'<small>天</small>':'今天')+'</b><div><strong>'+H(x.t)+'</strong><br><span class="mut">'+x.d.slice(0,4)+'/'+md(D(x.d))+(x.p?'，已讀 '+x.p.units.filter(u=>unitMin(x.p,u)>=u.mins).length+'／'+x.p.units.length+' 項':'')+'</span></div><div class="ck" style="justify-content:flex-end">'+(x.p?'<button type="button" data-ce="'+x.id+'">編輯範圍</button>':'<button type="button" data-cp="'+x.id+'">排讀書計畫</button><button type="button" class="x" data-cx="'+x.id+'" aria-label="刪除 '+H(x.t)+'">刪除</button>')+'</div></div>').join('')+'</div>':'<p class="mut">還沒有考試。加入後會顯示在畫面上方，也會標在行事曆上。</p>')
+  +(P.length?'<div><h3>大考日期</h3><div class="ck" style="margin-top:6px">'+P.map(([t,d])=>'<button type="button" data-cq="'+t+'|'+d+'">＋'+t+' '+(+d.slice(5,7))+'/'+(+d.slice(8))+'</button>').join('')+'</div><p class="mut" style="margin-top:6px">日期以官方簡章和准考證為準。</p></div>':'')
+  +'<h3>自己加一個</h3><div class="g2"><label class="f">考試名稱<input id="c-t" required maxlength="40" placeholder="例如：第三次段考"></label><label class="f">日期（第一天）<input id="c-d" type="date" required min="'+key(new Date())+'"></label></div><div class="act"><i></i><button type="button" data-x>關閉</button><button class="p">加入倒數</button></div></form>',()=>{
+    const add=(t,d)=>{const id='x'+uid();if(commit({[id]:{k:'x',id,title:t,date:d}},'已加入「'+t+'」倒數'))cdDlg()};
+    $('#fc').onsubmit=e=>{e.preventDefault();const t=$('#c-t').value.trim(),d=$('#c-d').value;if(t&&d)add(t,d)};
+    $('#fc').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=b.dataset;if(g.cq){const[t,d]=g.cq.split('|');if(XH().includes(t)){if(setXH(XH().filter(x=>x!==t),'已顯示「'+t+'」倒數')&&exams().some(x=>x.t===t&&x.d===d))return cdDlg()}add(t,d)}else if(g.cx?.startsWith('pre:')){const t=g.cx.slice(4);if(setXH([...XH(),t],'已隱藏「'+t+'」倒數'))cdDlg()}else if(g.cx){if(commit({[g.cx]:null},'已刪除倒數'))cdDlg()}else if(g.ce)editPlan(items.get(g.ce));
+      else if(g.cp){const x=exams().find(x=>x.id===g.cp);if(x)x.n<1?toast('今天就考試了，沒有時間可以排'):editExam(undefined,true,{title:x.t,due:key(addD(D(x.d),-1))+'T23:59'})}}})}
 /* ---------- 段考範圍 ---------- */
 const SUBJ=['國文','英文','數學','物理','化學','生物','地科','地球科學','歷史','地理','公民','自然','社會','程式','資訊'];
 const cnN=t=>{const d='一二三四五六七八九',i=t.indexOf('十');return i<0?d.indexOf(t)+1:(i?d.indexOf(t[0])+1:1)*10+(t[i+1]?d.indexOf(t[i+1])+1:0)};
@@ -523,7 +548,7 @@ function parseExam(txt){const out=new Map();for(const l0 of txt.split(/\r?\n/)){
     const parts=rest.split(/[、,，;；+＋]+/).flatMap(x=>{x=x.replace(/\s*([~～–—-])\s*/g,'$1').trim();const w=x.split(/\s+/);return w.length>1&&/\d/.test(w[0])&&!/^(B\d+|.*冊)$/i.test(w[0])?w:[x]}).filter(Boolean).flatMap(spread);
     const a=out.get(n)||[];for(const q of parts)if(!a.includes(q))a.push(q.slice(0,80));out.set(n,a)}
   return[...out].map(([s,items])=>({s,items:items.length?items:['']}))}
-function editExam(p,isNew=!p){p=p||{k:'l',exam:true,id:'l'+uid(),title:'段考',from:key(new Date()),due:key(addD(new Date(),13))+'T23:59',days:[0,1,2,3,4,5,6],wk:['19:00','22:00'],we:['09:00','21:00'],cap:120,capE:300,chunk:60,buf:10,cat:0,rev:false,fin:2,mode:'even',txt:'',sm:{},units:[]};const sm={...p.sm};
+function editExam(p,isNew=!p,pre){p=p||{k:'l',exam:true,id:'l'+uid(),title:'段考',from:key(new Date()),due:key(addD(new Date(),13))+'T23:59',days:[0,1,2,3,4,5,6],wk:['19:00','22:00'],we:['09:00','21:00'],cap:120,capE:300,chunk:60,buf:10,cat:0,rev:false,fin:2,mode:'even',txt:'',sm:{},units:[],...pre};const sm={...p.sm};
   open('<form id="fl"><h2>'+(isNew?'輸入段考範圍':'編輯段考範圍')+'</h2><div class="g2"><label class="f">名稱<input id="x-t" required maxlength="60" value="'+H(p.title)+'"></label><label class="f">從哪天開始讀<input id="x-f" type="date" required value="'+p.from+'"></label><label class="f">考試第一天<input id="x-d" type="date" required value="'+key(addD(D(p.due.slice(0,10)),1))+'"></label></div>'
   +'<label class="f">考試範圍（一行一科，科目寫前面）<textarea id="x-x" rows="7" placeholder="國文 L1-L4、古文三篇&#10;英文 U1~U3&#10;數學 1-1~1-4、2-1&#10;歷史 第1課到第5課">'+H(p.txt)+'</textarea></label><div class="ck">'+SUBJ.filter(x=>!['地球科學','自然','社會','程式','資訊'].includes(x)).map(x=>'<button type="button" data-sj="'+x+'">＋'+x+'</button>').join('')+'</div><div id="x-s"></div>'
   +'<div class="g2"><label class="f">平日從<input id="x-a" type="time" required value="'+p.wk[0]+'"></label><label class="f">到<input id="x-b" type="time" required value="'+p.wk[1]+'"></label><label class="f">平日最多幾小時<input id="x-c" type="number" min="0.5" max="12" step="0.5" required value="'+p.cap/60+'"></label></div><div class="g2"><label class="f">週末從<input id="x-e" type="time" required value="'+p.we[0]+'"></label><label class="f">到<input id="x-g" type="time" required value="'+p.we[1]+'"></label><label class="f">週末最多幾小時<input id="x-h" type="number" min="0.5" max="14" step="0.5" required value="'+p.capE/60+'"></label></div>'
@@ -634,10 +659,10 @@ function tpls(){const mine=all('p');open('<div class="in" id="fp"><h2>排程範�
       if(commit(ch,'已套用「'+t.name+'」'+(c?'，有 '+c+' 處重疊':''))){cur=a;scrolled=false;dlg.close();render()}}
     if(b.dataset.pd&&commit({[b.dataset.pd]:null},'已刪除範本'))tpls();
     if(b.id==='p-s'){const nm=$('#p-n').value.trim();if(!nm)return toast('請先幫範本取名');const a=D(v),L=expand(a,addD(a,+$('#p-r').value)).filter(o=>o.s>=a);if(!L.length)return toast('這段期間沒有行程');const id='p'+uid();if(commit({[id]:{k:'p',id,name:nm,items:L.map(o=>({title:o.it.title,t:hm(o.s),dur:o.it.dur,all:!!o.it.all,cat:o.it.cat,off:dd(a,o.s),buf:o.it.buf||0,rem:o.it.rem||[],note:o.it.note||''}))}},'已存成範本「'+nm+'」'))tpls()}}})}
-function sett(){const s=S();open('<form id="fs"><h2>設定</h2>'+(s.hide.some(k=>k!=='undo'&&k!=='bsave')?'<fieldset><legend>其他工具</legend><div class="ck" style="margin-top:6px">'+OPT.filter(([k])=>s.hide.includes(k)&&k!=='undo'&&k!=='bsave').map(([k,t])=>'<button type="button" data-tool="'+k+'">'+t+'</button>').join('')+'</div></fieldset>':'')+'<div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><fieldset><legend>選單要顯示哪些按鈕</legend><div class="ck">'+OPT.map(([k,t])=>'<label><input type="checkbox" name="sh" id="s-h-'+k+'" value="'+k+'" '+(s.hide.includes(k)?'':'checked')+'>'+t+'</label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原、Ctrl+S 儲存</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
+function sett(){const s=S();open('<form id="fs"><h2>設定</h2>'+(s.hide.some(k=>!NT.includes(k))?'<fieldset><legend>其他工具</legend><div class="ck" style="margin-top:6px">'+OPT.filter(([k])=>s.hide.includes(k)&&!NT.includes(k)).map(([k,t])=>'<button type="button" data-tool="'+k+'">'+t+'</button>').join('')+'</div></fieldset>':'')+'<div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><fieldset><legend>選單要顯示哪些按鈕</legend><div class="ck">'+OPT.map(([k,t])=>'<label><input type="checkbox" name="sh" id="s-h-'+k+'" value="'+k+'" '+(s.hide.includes(k)?'':'checked')+'>'+t+'</label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原、Ctrl+S 儲存</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
   $('#fs').onclick=e=>{const b=e.target.closest('[data-tool]');if(b){dlg.close();setTimeout(()=>optEl(b.dataset.tool).click())}};
   $('#fs').onsubmit=e=>{e.preventDefault();const V=i=>$('#s-'+i).value,ds=$$('[name=sd]:checked').map(x=>+x.value);if(V('a')>=V('b'))return toast('結束時間要晚於開始時間');if(!ds.length)return toast('至少選一天');
-    if(commit({settings:{k:'s',ws:V('a'),we:V('b'),focus:V('f'),days:ds,cap:Math.round(V('c')*60),buf:+V('u'),hide:$$('[name=sh]').filter(x=>!x.checked).map(x=>x.value),cats:s.cats.map((_,i)=>V('g'+i).trim()||s.cats[i])}},'已更新設定'))dlg.close()}})}
+    if(commit({settings:{...S(),k:'s',ws:V('a'),we:V('b'),focus:V('f'),days:ds,cap:Math.round(V('c')*60),buf:+V('u'),hide:$$('[name=sh]').filter(x=>!x.checked).map(x=>x.value),cats:s.cats.map((_,i)=>V('g'+i).trim()||s.cats[i])}},'已更新設定'))dlg.close()}})}
 
 /* ---------- ICS ---------- */
 const IW=['SU','MO','TU','WE','TH','FR','SA'],ie=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1'),iu=s=>s.replace(/\\([nN,;\\])/g,(_,c)=>c==='n'||c==='N'?'\n':c);
@@ -679,7 +704,7 @@ async function saveFile(name,text,type){if(dl){try{await dl.save({filename:name,
   if(window.claude?.use)return false;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
 const backup=()=>JSON.stringify({app:'planner',v:1,at:stamp||Date.now(),items:Object.fromEntries(items)});
 function parseBk(txt){const j=JSON.parse(txt);if(j.app!=='planner'||!j.items)throw 0;const free=new Set(['title','note','t','name','txt','s','cats']),bad=(v,k)=>typeof v==='string'?!free.has(k)&&/[<>"&]/.test(v):v&&typeof v==='object'?Object.entries(v).some(([q,x])=>bad(x,Array.isArray(v)?k:q)):false,ch={};
-  for(const[id,v]of Object.entries(j.items))if(/^[\w-]{1,120}$/.test(id)&&v&&'etlpfs'.includes(v.k)&&v.k&&!bad(v,''))ch[id]=v;return{at:+j.at||0,ch}}
+  for(const[id,v]of Object.entries(j.items))if(/^[\w-]{1,120}$/.test(id)&&v&&'etlpfsx'.includes(v.k)&&v.k&&!bad(v,''))ch[id]=v;return{at:+j.at||0,ch}}
 function restore(txt){const{ch}=parseBk(txt),n=Object.keys(ch).length;if(!n)throw 0;return commit(ch,'已還原備份')?n:0}
 /* ---------- 直接儲存：GitHub 版可連結電腦上的檔案（Chrome／Edge） ---------- */
 const FS=!window.claude?.use&&'showSaveFilePicker'in window;let fh=null,fBase=null,fOn=false,fBusy=false,fAgain=false,fT=0,fErr=false;
@@ -719,14 +744,14 @@ function io(){open('<div class="in" id="fi"><h2>匯入／匯出</h2><h3>匯出</
     if(commit(r.ch,'已匯入 '+r.n+' 項行程'))$('#i-r').textContent='已匯入 '+r.n+' 項。'+(r.simple?r.simple+' 項的重複規則太特殊（例如「每月第二個週一」），只匯入了第一次。':'')+(r.skip?r.skip+' 項沒有日期，已略過。':'')}catch{$('#i-r').textContent='讀不懂這個檔案，請確認是 .ics 格式。'}}})}
 
 /* ---------- 提示與提醒 ---------- */
-function toast(t,btn,rem){const b=$('#toasts');if(!rem)b.querySelectorAll('.toast:not(.rem)').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast'+(rem?' rem':'');const s=document.createElement('span');s.textContent=t;d.append(s);if(btn){const x=document.createElement('button');x.textContent=btn[0];x.onclick=()=>{d.remove();btn[1]()};d.append(x)}
+function toast(t,btn,rem){const b=toastBox;if(!rem)b.querySelectorAll('.toast:not(.rem)').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast'+(rem?' rem':'');const s=document.createElement('span');s.textContent=t;d.append(s);if(btn){const x=document.createElement('button');x.textContent=btn[0];x.onclick=()=>{d.remove();btn[1]()};d.append(x)}
   if(!rem){const c=document.createElement('button');c.className='cls';c.textContent='×';c.setAttribute('aria-label','關閉提示');c.onclick=()=>d.remove();d.append(c)}
   (dlg.open?dlg:document.body).append(b);b.append(d);if(!rem)setTimeout(()=>d.remove(),7000);return d}
-dlg.addEventListener('close',()=>document.body.append($('#toasts')));
+dlg.addEventListener('close',()=>document.body.append(toastBox));
 let last=Date.now(),actx=null;addEventListener('pointerdown',()=>{try{actx??=new AudioContext()}catch{}},{once:true});
 const beep=()=>{try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.6);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.6)}catch{}};
 setInterval(()=>{const now=Date.now();if(ready)for(const o of expand(new Date(last),new Date(now+8*DAY)))for(const m of o.it.rem||[]){const t=o.s-m*MIN;if(t>last&&t<=now&&!isDone(o)){toast((m?durT(m)+'後：':'現在開始：')+o.it.title+'（'+(o.it.all?md(o.s):hm(o.s))+'）',['知道了',()=>{}],true);beep()}}
-  last=now;if((view==='day'||view==='week')&&!busyDrag){const l=$('.nowl'),n=new Date();if(l&&l.parentNode.dataset.d===key(n))l.style.top=(n-d0(n))/DAY*100+'%';else if(l)render()}},15000);
+  last=now;if(dayK!==key(new Date())&&!busyDrag)render();if((view==='day'||view==='week')&&!busyDrag){const l=$('.nowl'),n=new Date();if(l&&l.parentNode.dataset.d===key(n))l.style.top=(n-d0(n))/DAY*100+'%';else if(l)render()}},15000);
 
 /* ---------- 番茄鐘：以結束時刻計時，分頁在背景也準 ---------- */
 const PC={f:25,s:5,l:15,ev:4,auto:true,snd:true,lock:true},pm={ph:'f',run:false,end:0,left:0,n:0,name:'',ref:null,owe:[],on:false,unl:false,aw:0};
@@ -818,7 +843,7 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()});
 document.addEventListener('click',e=>{if(noClick&&e.target.closest('#view')){e.preventDefault();e.stopPropagation();return}
   const q=s=>e.target.closest(s);let b;if(q('dialog'))return;
-  if(b=q('[data-a]')){({bye:()=>setHello(false),newtask:()=>editTask(),newplan:()=>editPlan(),newsub:()=>editSub(),newexam:()=>editExam(),tpl:tpls,demo})[b.dataset.a]();if(showHello){showHello=false;render()}return}
+  if(b=q('[data-a]')){({cd:cdDlg,bye:()=>setHello(false),newtask:()=>editTask(),newplan:()=>editPlan(),newsub:()=>editSub(),newexam:()=>editExam(),tpl:tpls,demo})[b.dataset.a]();if(showHello){showHello=false;render()}return}
   if(b=q('[data-c]'))return toggle(occMap[b.dataset.c]);
   if((b=q('#view [data-o]')))return editEv(occMap[b.dataset.o]);
   if(b=q('[data-t]'))return editTask(items.get(b.dataset.t));
