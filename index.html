@@ -85,12 +85,12 @@ body.lk>#toasts{z-index:101}
 #nav button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
 #nav #add{background:#fff;color:#0b1f4b;text-align:center;margin-bottom:8px}
 #nav #bsave{border-color:#ffffff66;text-align:center;margin-bottom:8px}#nav hr{width:100%;border:0;border-top:1px solid #ffffff33;margin:8px 0;flex:none}#nav :disabled{opacity:.45;cursor:default}
-#nav #bmore{display:none}
+#nav #bmore{display:none}#nav .gone{display:none!important}
 @media(max-width:640px){#main{flex-direction:column}
 #nav{order:3;width:auto;display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:4px 0;padding:5px 6px max(5px,env(safe-area-inset-bottom,0px));position:relative;z-index:22;overflow:visible}
 #nav button{grid-column:span 6;order:2;text-align:center;min-height:42px;padding:0 2px}#nav #bmore{display:block}
 #nav .s,#nav hr{display:none}#nav.open .s{display:block;order:1;grid-column:span 10}
-#nav #add{position:absolute;right:14px;bottom:calc(100% + 14px);margin:0;padding:0 18px;min-height:44px;border-radius:22px;box-shadow:0 4px 16px #0006;background:#c90d52;color:#fff;font-weight:700}#nav.open #undo,#nav.open #bsave{grid-column:span 15}#nav.open #add,#nav:has(~#side:not(.off)) #add{display:none}
+#nav #add{position:absolute;right:14px;bottom:calc(100% + 14px);margin:0;padding:0 18px;min-height:44px;border-radius:22px;box-shadow:0 4px 16px #0006;background:#c90d52;color:#fff;font-weight:700}#nav.open [data-v=day]{grid-column:1/span 6}#nav.open #add,#nav:has(~#side:not(.off)) #add{display:none}
 body>#toasts{bottom:128px}}
 #side{width:310px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:16px;background:var(--off)}
 #side section+section{margin-top:26px}
@@ -197,7 +197,7 @@ const at=(day,hhmm)=>D(key(day)+'T'+hhmm);
 
 /* ---------- 狀態 ---------- */
 const items=new Map(),undoS=[];
-const DEF={k:'s',ws:'08:00',we:'22:00',days:[0,1,2,3,4,5,6],focus:'am',cap:240,buf:10,cats:['讀書','工作','會議','運動','生活','其他']};
+const DEF={k:'s',ws:'08:00',we:'22:00',days:[0,1,2,3,4,5,6],focus:'am',cap:240,buf:10,hide:['gantt','bfind','btpl','bio','bhello','undo'],cats:['讀書','工作','會議','運動','生活','其他']};
 const S=()=>({...DEF,...items.get('settings')});
 const all=k=>[...items.values()].filter(x=>x.k===k);
 let view=innerWidth<640?'day':'week',cur=d0(new Date()),ready=false,busyDrag=false,stale=false,scrolled=false,query='',statR='week';
@@ -366,6 +366,7 @@ function toggle(o){const n=clean(o.it);isDone(o)?delete n.done[o.k]:n.done[o.k]=
 
 /* ---------- 繪製 ---------- */
 let noHello=false,showHello=false;const setHello=v=>{showHello=v;noHello=!v;try{v?localStorage.removeItem('planner-nohello'):localStorage.setItem('planner-nohello','1')}catch{}render()};try{noHello=!!localStorage.getItem('planner-nohello')}catch{}
+const OPT=[['bsave','儲存'],['list','清單'],['stats','統計'],['bpomo','番茄鐘'],['bexam','段考範圍'],['bday','排整天讀書'],['bside','任務與衝突'],['gantt','甘特圖'],['bfind','找空檔'],['btpl','範本'],['bio','匯入／匯出'],['bhello','快速開始'],['undo','復原']],optEl=k=>$('#nav [data-v='+k+']')||$('#'+k);
 let occMap=[];const reg=o=>occMap.push(o)-1;
 const cc=i=>'var(--c'+(+i||0)+')';
 function range(){if(view==='day')return[cur,addD(cur,1)];if(view==='week')return[mon(cur),addD(mon(cur),7)];
@@ -378,7 +379,7 @@ function title(a,b){if(view==='plans')return '學習計畫';const e=addD(b,-1);i
   if(view==='day')return cur.getFullYear()+' 年 '+md(cur);return a.getFullYear()+' 年 '+(a.getMonth()+1)+'/'+a.getDate()+' – '+(e.getMonth()+1)+'/'+e.getDate()}
 function render(){
   occMap=[];const [a,b]=range(),V=$('#view');$('#ttl').textContent=title(a,b);
-  $$('#nav [data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===view));$('#bmore').setAttribute('aria-pressed',['list','gantt','stats'].includes(view));$('#undo').disabled=!undoS.length;$('#ttl').disabled=view==='plans';for(const i of ['prev','next','today'])$('#'+i).hidden=view==='plans';
+  $$('#nav [data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===view));$('#bmore').setAttribute('aria-pressed',['list','gantt','stats'].includes(view));$('#undo').disabled=!undoS.length;{const h=S().hide;for(const[k]of OPT)optEl(k).classList.toggle('gone',h.includes(k))}$('#ttl').disabled=view==='plans';for(const i of ['prev','next','today'])$('#'+i).hidden=view==='plans';
   const y=V.scrollTop,x=V.scrollLeft,fid=document.activeElement?.id,sel=document.activeElement?.selectionStart;
   V.innerHTML=({day:grid,week:grid,month,list,plans,gantt,stats})[view](a,b);
   if((view==='day'||view==='week')&&!scrolled){const n=new Date(),h=a<=n&&n<b?Math.max(0,n.getHours()-1.5):parseInt(S().ws);V.scrollTop=h*52;scrolled=true;
@@ -633,9 +634,10 @@ function tpls(){const mine=all('p');open('<div class="in" id="fp"><h2>排程範�
       if(commit(ch,'已套用「'+t.name+'」'+(c?'，有 '+c+' 處重疊':''))){cur=a;scrolled=false;dlg.close();render()}}
     if(b.dataset.pd&&commit({[b.dataset.pd]:null},'已刪除範本'))tpls();
     if(b.id==='p-s'){const nm=$('#p-n').value.trim();if(!nm)return toast('請先幫範本取名');const a=D(v),L=expand(a,addD(a,+$('#p-r').value)).filter(o=>o.s>=a);if(!L.length)return toast('這段期間沒有行程');const id='p'+uid();if(commit({[id]:{k:'p',id,name:nm,items:L.map(o=>({title:o.it.title,t:hm(o.s),dur:o.it.dur,all:!!o.it.all,cat:o.it.cat,off:dd(a,o.s),buf:o.it.buf||0,rem:o.it.rem||[],note:o.it.note||''}))}},'已存成範本「'+nm+'」'))tpls()}}})}
-function sett(){const s=S();open('<form id="fs"><h2>設定</h2><div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原、Ctrl+S 儲存</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
+function sett(){const s=S();open('<form id="fs"><h2>設定</h2>'+(s.hide.some(k=>k!=='undo'&&k!=='bsave')?'<fieldset><legend>其他工具</legend><div class="ck" style="margin-top:6px">'+OPT.filter(([k])=>s.hide.includes(k)&&k!=='undo'&&k!=='bsave').map(([k,t])=>'<button type="button" data-tool="'+k+'">'+t+'</button>').join('')+'</div></fieldset>':'')+'<div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><fieldset><legend>選單要顯示哪些按鈕</legend><div class="ck">'+OPT.map(([k,t])=>'<label><input type="checkbox" name="sh" id="s-h-'+k+'" value="'+k+'" '+(s.hide.includes(k)?'':'checked')+'>'+t+'</label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原、Ctrl+S 儲存</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
+  $('#fs').onclick=e=>{const b=e.target.closest('[data-tool]');if(b){dlg.close();setTimeout(()=>optEl(b.dataset.tool).click())}};
   $('#fs').onsubmit=e=>{e.preventDefault();const V=i=>$('#s-'+i).value,ds=$$('[name=sd]:checked').map(x=>+x.value);if(V('a')>=V('b'))return toast('結束時間要晚於開始時間');if(!ds.length)return toast('至少選一天');
-    if(commit({settings:{k:'s',ws:V('a'),we:V('b'),focus:V('f'),days:ds,cap:Math.round(V('c')*60),buf:+V('u'),cats:s.cats.map((_,i)=>V('g'+i).trim()||s.cats[i])}},'已更新設定'))dlg.close()}})}
+    if(commit({settings:{k:'s',ws:V('a'),we:V('b'),focus:V('f'),days:ds,cap:Math.round(V('c')*60),buf:+V('u'),hide:$$('[name=sh]').filter(x=>!x.checked).map(x=>x.value),cats:s.cats.map((_,i)=>V('g'+i).trim()||s.cats[i])}},'已更新設定'))dlg.close()}})}
 
 /* ---------- ICS ---------- */
 const IW=['SU','MO','TU','WE','TH','FR','SA'],ie=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1'),iu=s=>s.replace(/\\([nN,;\\])/g,(_,c)=>c==='n'||c==='N'?'\n':c);
