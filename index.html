@@ -84,13 +84,13 @@ body.lk>#toasts{z-index:101}
 #nav button:hover:not(:disabled){border-color:#ffffff80}
 #nav button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:700}
 #nav #add{background:#fff;color:#0b1f4b;text-align:center;margin-bottom:8px}
-#nav hr{width:100%;border:0;border-top:1px solid #ffffff33;margin:8px 0;flex:none}#nav :disabled{opacity:.45;cursor:default}
+#nav #bsave{border-color:#ffffff66;text-align:center;margin-bottom:8px}#nav hr{width:100%;border:0;border-top:1px solid #ffffff33;margin:8px 0;flex:none}#nav :disabled{opacity:.45;cursor:default}
 #nav #bmore{display:none}
 @media(max-width:640px){#main{flex-direction:column}
 #nav{order:3;width:auto;display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:4px 0;padding:5px 6px max(5px,env(safe-area-inset-bottom,0px));position:relative;z-index:22;overflow:visible}
 #nav button{grid-column:span 6;order:2;text-align:center;min-height:42px;padding:0 2px}#nav #bmore{display:block}
 #nav .s,#nav hr{display:none}#nav.open .s{display:block;order:1;grid-column:span 10}
-#nav #add{position:absolute;right:14px;bottom:calc(100% + 14px);margin:0;padding:0 18px;min-height:44px;border-radius:22px;box-shadow:0 4px 16px #0006;background:#c90d52;color:#fff;font-weight:700}#nav.open #undo{grid-column:1/-1}#nav.open #add,#nav:has(~#side:not(.off)) #add{display:none}
+#nav #add{position:absolute;right:14px;bottom:calc(100% + 14px);margin:0;padding:0 18px;min-height:44px;border-radius:22px;box-shadow:0 4px 16px #0006;background:#c90d52;color:#fff;font-weight:700}#nav.open #undo,#nav.open #bsave{grid-column:span 15}#nav.open #add,#nav:has(~#side:not(.off)) #add{display:none}
 body>#toasts{bottom:128px}}
 #side{width:310px;flex:none;border-left:1px solid var(--line);overflow:auto;padding:16px;background:var(--off)}
 #side section+section{margin-top:26px}
@@ -156,7 +156,7 @@ body>#toasts{bottom:128px}}
 .cls{border:0;background:none;width:32px;padding:0;font-size:20px;flex:none}#hello .cls{position:absolute;right:8px;top:8px}
 #hello .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 </style>
-<div id="main"><nav aria-label="選單" id="nav"><button class="p" id="add">新增行程</button>
+<div id="main"><nav aria-label="選單" id="nav"><button class="p" id="add">新增行程</button><button class="s" id="bsave">儲存</button>
 <button data-v="day">日</button><button data-v="week">週</button><button data-v="month">月</button><button data-v="plans">學習計畫</button><button class="s" data-v="list">清單</button><button class="s" data-v="gantt">甘特圖</button><button class="s" data-v="stats">統計</button><hr>
 <button class="s" id="bpomo">番茄鐘</button><button class="s" id="bexam">段考範圍</button><button class="s" id="bday">排整天讀書</button><button class="s" id="bside">任務與衝突</button><button class="s" id="bfind">找空檔</button><button class="s" id="btpl">範本</button><button class="s" id="bio">匯入／匯出</button><button class="s" id="bhello">快速開始</button><button class="s" id="bset">設定</button><button class="s" id="undo" disabled>復原</button><button id="bmore" aria-expanded="false" aria-controls="nav">更多</button></nav><main id="view" tabindex="-1"></main>
 <aside id="side" aria-label="任務與衝突"><section id="scf"></section><section id="stk"></section></aside></div>
@@ -206,13 +206,14 @@ let view=innerWidth<640?'day':'week',cur=d0(new Date()),ready=false,busyDrag=fal
 let store=null;const pend=new Map();let running=0;
 const status=(t,btn)=>{const n=$('#note');n.hidden=!t;n.textContent=t||'';if(btn){const b=document.createElement('button');b.textContent=btn[0];b.style.marginLeft='10px';b.onclick=btn[1];n.append(b)}};
 const LK='planner-v1';
-function saveLocal(){try{localStorage.setItem(LK,JSON.stringify([...items.entries()]))}catch{status('這個瀏覽器不允許儲存，關閉頁面後資料會消失。請先匯出 ICS 備份。')}}
+let stamp=0;
+function saveLocal(){stamp=Date.now();setTimeout(fLater);try{localStorage.setItem(LK,JSON.stringify([...items.entries()]));localStorage.setItem('planner-at',stamp)}catch{status('這個瀏覽器不允許儲存，關閉頁面後資料會消失。請先匯出 ICS 備份。')}}
 function persist(ids){if(!store)return saveLocal();for(const id of ids){const p=pend.get(id);if(p)p.again=true;else pend.set(id,{})}pump()}
 function pump(){for(const [id,p] of pend){if(running>=4)break;if(p.run||p.fail)continue;p.run=true;p.again=false;running++;
   const v=items.get(id),go=()=>v?store.doc(id).set(JSON.parse(JSON.stringify(v))):store.doc(id).delete();
   go().catch(e=>e?.code==='unavailable'||e?.code==='resource_exhausted'?new Promise(r=>setTimeout(r,900+Math.random()*900)).then(go):Promise.reject(e))
   .then(()=>{if(!p.again)pend.delete(id)},e=>{p.fail=true;status(e?.code==='quota_exceeded'?'儲存空間已滿，最近的變更沒有存到。刪除一些舊行程後再試。':'有變更還沒存到。',['重試',()=>{for(const q of pend.values())q.fail=false;status('');pump()}])})
-  .finally(()=>{p.run=false;running--;pump()})}}
+  .finally(()=>{p.run=false;running--;pump();saveUI()})}saveUI()}
 function commit(ch,label,silent){
   if(!ready){toast('資料還在載入，請稍候再試');return false}
   const before={};for(const id in ch){before[id]=items.get(id)||null;ch[id]?items.set(id,ch[id]):items.delete(id)}
@@ -220,8 +221,8 @@ function commit(ch,label,silent){
   persist(Object.keys(ch));render();if(label)toast(label,silent?null:['復原',undo]);return true}
 function undo(){const u=undoS.pop();if(!u)return;commit(u.before,'',true);toast('已復原：'+u.label)}
 async function boot(){
-  const local=()=>{try{for(const [i,v] of JSON.parse(localStorage.getItem(LK)||'[]'))items.set(i,v)}catch{}
-    ready=true;status('目前存在這個瀏覽器裡，換裝置不會同步。');render()};
+  const local=()=>{try{for(const [i,v] of JSON.parse(localStorage.getItem(LK)||'[]'))items.set(i,v);stamp=+localStorage.getItem('planner-at')||(items.size?1:0)}catch{}
+    ready=true;status('已自動存在這個瀏覽器，換裝置不會同步。');render();fBoot()};
   if(!window.claude?.use)return local();
   const tm=setTimeout(()=>status('還在連線到儲存空間…連上之前無法編輯。'),10000);
   try{
@@ -231,7 +232,7 @@ async function boot(){
     store.onSnapshot(s=>{
       const seen=new Set();for(const d of s.docs){seen.add(d.id);if(!pend.has(d.id))items.set(d.id,d.data())}
       for(const id of [...items.keys()])if(!seen.has(id)&&!pend.has(id))items.delete(id);
-      if(!s.metadata.fromCache&&!ready){ready=true;clearTimeout(tm);status('')}
+      if(!s.metadata.fromCache&&!ready){ready=true;clearTimeout(tm);status('');saveUI()}
       busyDrag?stale=true:render();
     },()=>{clearTimeout(tm);ready=false;status('和儲存空間的連線中斷了，請重新整理頁面再繼續編輯。')});
   }catch{clearTimeout(tm);if(!store)local()}
@@ -632,7 +633,7 @@ function tpls(){const mine=all('p');open('<div class="in" id="fp"><h2>排程範�
       if(commit(ch,'已套用「'+t.name+'」'+(c?'，有 '+c+' 處重疊':''))){cur=a;scrolled=false;dlg.close();render()}}
     if(b.dataset.pd&&commit({[b.dataset.pd]:null},'已刪除範本'))tpls();
     if(b.id==='p-s'){const nm=$('#p-n').value.trim();if(!nm)return toast('請先幫範本取名');const a=D(v),L=expand(a,addD(a,+$('#p-r').value)).filter(o=>o.s>=a);if(!L.length)return toast('這段期間沒有行程');const id='p'+uid();if(commit({[id]:{k:'p',id,name:nm,items:L.map(o=>({title:o.it.title,t:hm(o.s),dur:o.it.dur,all:!!o.it.all,cat:o.it.cat,off:dd(a,o.s),buf:o.it.buf||0,rem:o.it.rem||[],note:o.it.note||''}))}},'已存成範本「'+nm+'」'))tpls()}}})}
-function sett(){const s=S();open('<form id="fs"><h2>設定</h2><div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
+function sett(){const s=S();open('<form id="fs"><h2>設定</h2><div class="g2"><label class="f">可排時段從<input id="s-a" type="time" required value="'+s.ws+'"></label><label class="f">到<input id="s-b" type="time" required value="'+s.we+'"></label><label class="f">專注時段<select id="s-f">'+opts([['am','上午'],['pm','下午'],['ev','晚上']],s.focus)+'</select></label></div><fieldset><legend>哪幾天可以排任務</legend><div class="ck">'+[1,2,3,4,5,6,0].map(i=>'<label><input type="checkbox" name="sd" id="s-d'+i+'" value="'+i+'" '+(s.days.includes(i)?'checked':'')+'>'+WD[i]+'</label>').join('')+'</div></fieldset><div class="g2"><label class="f">每天最多排幾小時任務<input id="s-c" type="number" min="0.5" max="16" step="0.5" required value="'+s.cap/60+'"></label><label class="f">預設緩衝<select id="s-u">'+opts(BUF,s.buf)+'</select></label></div><fieldset><legend>分類名稱</legend><div class="g2">'+s.cats.map((c,i)=>'<label class="f"><span><i class="dot" style="background:'+cc(i)+'"></i>分類 '+(i+1)+'</span><input id="s-g'+i+'" required maxlength="12" value="'+H(c)+'"></label>').join('')+'</div></fieldset><p class="mut">快速鍵：N 新增、P 番茄鐘、A 排整天讀書、T 今天、D／W／M 切換日週月、G 選日期、H 收起或展開按鈕、左右鍵換頁、Ctrl+Z 復原、Ctrl+S 儲存</p><div class="act"><i></i><button type="button" data-x>取消</button><button class="p">儲存</button></div></form>',()=>{
   $('#fs').onsubmit=e=>{e.preventDefault();const V=i=>$('#s-'+i).value,ds=$$('[name=sd]:checked').map(x=>+x.value);if(V('a')>=V('b'))return toast('結束時間要晚於開始時間');if(!ds.length)return toast('至少選一天');
     if(commit({settings:{k:'s',ws:V('a'),we:V('b'),focus:V('f'),days:ds,cap:Math.round(V('c')*60),buf:+V('u'),cats:s.cats.map((_,i)=>V('g'+i).trim()||s.cats[i])}},'已更新設定'))dlg.close()}})}
 
@@ -674,9 +675,37 @@ function fromICS(txt){const ch={},ovr=[];let ev=null,al=null,n=0,skip=0,simple=0
 let dl=null;if(window.claude?.use)claude.use('downloads').then(x=>dl=x).catch(()=>{});
 async function saveFile(name,text,type){if(dl){try{await dl.save({filename:name,data:new Blob([text],{type})})}catch(e){if(e?.code==='invalid_argument'||e?.code==='unsupported_type')return false;toast('沒有下載')}return true}
   if(window.claude?.use)return false;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return true}
-const backup=()=>JSON.stringify({app:'planner',v:1,items:Object.fromEntries(items)});
-function restore(txt){const j=JSON.parse(txt);if(j.app!=='planner'||!j.items)throw 0;const free=new Set(['title','note','t','name','txt','s','cats']),bad=(v,k)=>typeof v==='string'?!free.has(k)&&/[<>"&]/.test(v):v&&typeof v==='object'?Object.entries(v).some(([q,x])=>bad(x,Array.isArray(v)?k:q)):false,ch={};
-  for(const[id,v]of Object.entries(j.items))if(/^[\w-]{1,120}$/.test(id)&&v&&'etlpfs'.includes(v.k)&&v.k&&!bad(v,''))ch[id]=v;const n=Object.keys(ch).length;if(!n)throw 0;return commit(ch,'已還原備份')?n:0}
+const backup=()=>JSON.stringify({app:'planner',v:1,at:stamp||Date.now(),items:Object.fromEntries(items)});
+function parseBk(txt){const j=JSON.parse(txt);if(j.app!=='planner'||!j.items)throw 0;const free=new Set(['title','note','t','name','txt','s','cats']),bad=(v,k)=>typeof v==='string'?!free.has(k)&&/[<>"&]/.test(v):v&&typeof v==='object'?Object.entries(v).some(([q,x])=>bad(x,Array.isArray(v)?k:q)):false,ch={};
+  for(const[id,v]of Object.entries(j.items))if(/^[\w-]{1,120}$/.test(id)&&v&&'etlpfs'.includes(v.k)&&v.k&&!bad(v,''))ch[id]=v;return{at:+j.at||0,ch}}
+function restore(txt){const{ch}=parseBk(txt),n=Object.keys(ch).length;if(!n)throw 0;return commit(ch,'已還原備份')?n:0}
+/* ---------- 直接儲存：GitHub 版可連結電腦上的檔案（Chrome／Edge） ---------- */
+const FS=!window.claude?.use&&'showSaveFilePicker'in window;let fh=null,fBase=null,fOn=false,fBusy=false,fAgain=false,fT=0,fErr=false;
+const idb=(m,f)=>new Promise((y,n)=>{const q=indexedDB.open('planner-file',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onerror=()=>n(q.error);q.onsuccess=()=>{const t=q.result.transaction('k',m),x=f(t.objectStore('k'));t.oncomplete=()=>{q.result.close();y(x?.result)};t.onerror=t.onabort=()=>{q.result.close();n(t.error)}}});
+const fKeep=()=>idb('readwrite',o=>o.put({h:fh,base:fBase},'file')).catch(()=>{});
+const choose=(t,p,l)=>new Promise(y=>{const a=$('#ask');a.innerHTML='<div class="in"><h2>'+H(t)+'</h2><p>'+H(p)+'</p>'+l.map(([k,x])=>'<button data-r="'+k+'">'+H(x)+'</button>').join('')+'</div>';let v='';a.onclick=e=>{const b=e.target.closest('[data-r]');if(b){v=b.dataset.r;a.close()}};a.onclose=()=>y(v);if(a.open)a.close();a.showModal()});
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v);
+function saveUI(){const b=$('#bsave');if(!b)return;b.textContent=store?(pend.size?[...pend.values()].some(p=>p.fail)?'儲存失敗，重試':'儲存中…':'已儲存'):fh?(fErr?'存檔失敗，重試':!fOn?'繼續存檔':fBusy||fT?'儲存中…':'已存到檔案'):'儲存'}
+function fLater(){if(!fOn)return saveUI();clearTimeout(fT);fT=setTimeout(()=>{fT=0;fSync()},700);saveUI()}
+async function fSync(){if(!fh)return false;if(fBusy){fAgain=true;return true}fBusy=true;fErr=false;saveUI();let ok=true;
+  try{const t=await(await fh.getFile()).text();let j=null;if(t.trim())try{j=parseBk(t)}catch{fh=null;fOn=false;fKeep();toast('這個檔案不是排程的存檔，沒有動到它');return false}
+    if(j&&j.at!==fBase&&canon(j.ch)!==canon(Object.fromEntries(items))){
+      let w=!items.size||(fBase!==null&&stamp===fBase)?'file':await choose('存檔和這裡的內容不一樣','存檔最後更新：'+new Date(j.at).toLocaleString('zh-TW')+'。要用哪一份？',[['file','用存檔的內容'],['here','用這裡的內容，覆蓋存檔'],['both','兩份合在一起'],['','先不要存檔']]);
+      if(!w){fOn=false;return false}
+      if(w!=='here'){const ch={...j.ch};if(w==='file')for(const id of items.keys())if(!(id in ch))ch[id]=null;fBase=j.at;commit(ch,'已載入存檔')}}
+    const at=stamp||(stamp=Date.now()),o=await fh.createWritable();await o.write(backup());await o.close();fBase=at;try{localStorage.setItem('planner-at',stamp)}catch{}fOn=true;fKeep();if(stamp!==at)fAgain=true}
+  catch(e){ok=false;if(e?.name==='NotAllowedError'){fOn=false}else{fErr=true;toast(e?.name==='NotFoundError'?'找不到存檔，可能被移動或刪除了。請重新連結檔案':'沒有存到檔案，請再按一次儲存');if(e?.name==='NotFoundError'){fh=null;fOn=false;fErr=false;fKeep()}}}
+  finally{fBusy=false;saveUI()}
+  if(fAgain&&ok){fAgain=false;fLater()}return ok}
+async function fBoot(){saveUI();if(!FS)return;try{const x=await idb('readonly',o=>o.get('file'));if(!x?.h)return;fh=x.h;fBase=x.base;if(await fh.queryPermission({mode:'readwrite'})==='granted')await fSync();else status('上次的存檔是「'+fh.name+'」。',['繼續存到這個檔案',()=>save()])}catch{}saveUI()}
+const FT=[{description:'時間排程存檔',accept:{'application/json':['.json']}}];
+async function fPick(open){try{fh=open?(await showOpenFilePicker({types:FT}))[0]:await showSaveFilePicker({suggestedName:'時間排程.json',types:FT})}catch(e){if(e?.name!=='AbortError')toast('這裡沒辦法選檔案');return}
+  dlg.close();fBase=null;if(await fh.requestPermission({mode:'readwrite'})!=='granted'){fh=null;return toast('沒有取得檔案權限')}if(await fSync()&&fh){status('會自動存到「'+fh.name+'」。');toast('已存到「'+fh.name+'」')}}
+async function save(){if(!ready)return toast('資料還在載入，請稍候再試');
+  if(store){for(const p of pend.values())p.fail=false;pump();for(let i=0;i<50&&pend.size&&![...pend.values()].some(p=>p.fail);i++)await new Promise(y=>setTimeout(y,200));saveUI();if(!pend.size)status('');return toast(pend.size?'還沒存完，請檢查網路':'已儲存到你的 Claude 帳號')}
+  if(FS&&fh){if(await fh.requestPermission({mode:'readwrite'})!=='granted')return toast('沒有取得檔案權限');if(await fSync()&&fh){status('會自動存到「'+fh.name+'」。');toast('已存到「'+fh.name+'」')}return}
+  if(FS)return open('<div class="in"><h2>存到電腦上的檔案</h2><p>選一次檔案，之後每次修改都會直接存進去。把檔案放在 Google 雲端硬碟或 OneDrive 的資料夾裡，就能在另一台電腦開啟同一份。</p><button class="p" id="fs-n">建立新的存檔</button><button id="fs-o">開啟已有的存檔</button><div class="act"><i></i><button data-x>取消</button></div></div>',()=>{$('#fs-n').onclick=()=>fPick(false);$('#fs-o').onclick=()=>fPick(true)});
+  if(await saveFile('planner-backup-'+key(new Date())+'.json',backup(),'application/json'))toast('行程已存在這個瀏覽器，也下載了一份備份');else io()}
 function io(){open('<div class="in" id="fi"><h2>匯入／匯出</h2><h3>匯出</h3><p>ICS 檔可以匯入 Google 日曆、Apple 行事曆和 Outlook，提醒與重複規則會一起帶過去。部分行事曆會改用自己的預設提醒。</p><div class="ck"><button class="p" id="i-x">下載全部行程（.ics）</button><button id="i-c">複製 ICS 內容</button></div><textarea id="i-o" rows="4" readonly hidden aria-label="ICS 內容"></textarea><h3>匯入</h3><p>選擇從其他行事曆匯出的 .ics 檔。同一個檔案再次匯入會更新原有行程，不會重複新增。</p><input type="file" id="i-f" accept=".ics,text/calendar" aria-label="選擇 ICS 檔"><p id="i-r" role="status"></p><p class="mut">這裡是手動匯入匯出，不會和 Google 日曆自動同步。在 Google 日曆改的內容，要重新匯出再匯入。</p><h3>完整備份</h3><p>包含行程、任務、學習計畫、範本、設定和番茄鐘紀錄。換到另一個網址或瀏覽器時，用這個搬資料。</p><div class="ck"><button id="i-b">下載完整備份</button><button id="i-bc">複製備份內容</button></div><label class="f">還原：貼上備份內容<textarea id="i-bt" rows="3"></textarea></label><div class="ck"><button id="i-br">從貼上的內容還原</button><label>或選備份檔 <input type="file" id="i-bf" accept=".json,application/json" aria-label="選擇備份檔"></label></div><div class="act"><i></i><button data-x>關閉</button></div></div>',()=>{
   $('#i-x').onclick=async()=>{const t=toICS(all('e'));if(!await saveFile('schedule-'+key(new Date())+'.ics',t,'text/calendar')){$('#i-o').hidden=false;$('#i-o').value=t;$('#i-o').select();toast('這裡無法下載，請複製內容存成 .ics 檔')}};
   const show=t=>{$('#i-bt').value=t;$('#i-bt').select()},rs=t=>{try{const n=restore(t);if(n)toast('已還原 '+n+' 筆資料',['復原',undo])}catch{toast('讀不懂這份備份，請確認內容完整')}};
@@ -783,7 +812,7 @@ const setV=(v,d)=>{view=v;if(d)cur=d;scrolled=false;render();if(!['day','week'].
 const nextSlot=()=>{const n=new Date();if(cur<=n&&n<addD(cur,1)||view!=='day'){const s=addM(d0(n),Math.ceil((n-d0(n))/MIN/30)*30);return s}return at(cur,S().ws)};
 $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);$('#today').onclick=()=>{cur=d0(new Date());scrolled=false;render()};$('#undo').onclick=undo;$('#add').onclick=()=>newEv(nextSlot());
 const more=v=>{if(v)$$('.toast:not(.rem)').forEach(x=>x.remove());$('#nav').classList.toggle('open',v);$('#bmore').setAttribute('aria-expanded',v);$('#bmore').textContent=v?'收合':'更多'};
-$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='bmore')return more(!$('#nav').classList.contains('open'));more(false);if(innerWidth<=900&&b.id!=='bside')$('#side').classList.add('off');if(b.dataset.v)setV(b.dataset.v)});$('#bfind').onclick=finder;$('#ttl').onclick=()=>jump();$('#bexam').onclick=()=>editExam();$('#bpomo').onclick=()=>pomo();$('#bday').onclick=()=>{const[a,b]=range(),n=d0(new Date());dayEd(view==='day'?cur:n>=a&&n<b||view==='plans'?n:cur)};$('#bhello').onclick=()=>setHello(!$('#hello'));$('#btpl').onclick=tpls;$('#bio').onclick=io;$('#bset').onclick=sett;$('#bside').onclick=()=>$('#side').classList.toggle('off');
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='bmore')return more(!$('#nav').classList.contains('open'));more(false);if(innerWidth<=900&&b.id!=='bside')$('#side').classList.add('off');if(b.dataset.v)setV(b.dataset.v)});$('#bfind').onclick=finder;$('#ttl').onclick=()=>jump();$('#bsave').onclick=save;$('#bexam').onclick=()=>editExam();$('#bpomo').onclick=()=>pomo();$('#bday').onclick=()=>{const[a,b]=range(),n=d0(new Date());dayEd(view==='day'?cur:n>=a&&n<b||view==='plans'?n:cur)};$('#bhello').onclick=()=>setHello(!$('#hello'));$('#btpl').onclick=tpls;$('#bio').onclick=io;$('#bset').onclick=sett;$('#bside').onclick=()=>$('#side').classList.toggle('off');
 dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()});
 document.addEventListener('click',e=>{if(noClick&&e.target.closest('#view')){e.preventDefault();e.stopPropagation();return}
   const q=s=>e.target.closest(s);let b;if(q('dialog'))return;
@@ -803,7 +832,7 @@ document.addEventListener('click',e=>{if(noClick&&e.target.closest('#view')){e.p
 },true);
 $('#view').addEventListener('input',e=>{if(e.target.id==='q'&&!e.isComposing){query=e.target.value;render()}});
 $('#view').addEventListener('compositionend',e=>{if(e.target.id==='q'){query=e.target.value;render()}});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&dg?.on)return endDrag(false);if(locked||dlg.open||$('#ask').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(!locked&&!dlg.open&&!$('#ask').open)save();return}if(e.key==='Escape'&&dg?.on)return endDrag(false);if(locked||dlg.open||$('#ask').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();return undo()}if(e.ctrlKey||e.metaKey||e.altKey)return;
   const f={n:()=>newEv(nextSlot()),t:()=>$('#today').click(),d:()=>setV('day'),w:()=>setV('week'),m:()=>setV('month'),g:()=>view!=='plans'&&jump(),a:()=>$('#bday').click(),p:()=>pomo(),h:()=>$('#fold').click(),ArrowLeft:()=>go(-1),ArrowRight:()=>go(1)}[e.key];if(f){e.preventDefault();f()}});
 let rw=innerWidth;addEventListener('resize',()=>{if((rw<600)!==(innerWidth<600))render();rw=innerWidth});
